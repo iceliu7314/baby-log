@@ -208,15 +208,17 @@ const nowT=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes
 const WD='日一二三四五六';
 const dayLabel=s=>{const [y,m,d]=s.split('-').map(Number);const w=new Date(y,m-1,d).getDay();const t=today();return (s===t?'今天 · ':'')+m+'月'+d+'日（'+WD[w]+'）'};
 
-const DEF={actions:['翻身','抬頭','抓握','踢腿','吸吮手指','揉眼睛','打哈欠','伸懶腰','微笑','哭鬧'],reactions:['開心','平靜','專注','好奇','想睡','煩躁','哭泣','驚嚇'],milks:['母奶','能恩'],lumps:['無硬塊','輕微硬塊','明顯硬塊','脹痛'],
+const DEF={actions:['哭鬧','便便','尿尿','翻身','抬頭','抓握','踢腿','吸吮手指','揉眼睛','打哈欠','伸懶腰','微笑'],reactions:['開心','平靜','專注','好奇','想睡','煩躁','哭泣','驚嚇'],milks:['母奶','能恩'],lumps:['無硬塊','輕微硬塊','明顯硬塊','脹痛'],
   feedMl:['60','90','120','150','180'],pumpMl:['60','100','150']};
 const KINDS={actions:'動作',reactions:'反應',milks:'奶的種類',feedMl:'喝奶量快速選擇（ml）',pumpMl:'擠奶量快速選擇（ml）',lumps:'硬塊感覺'};
 const NUMK=new Set(['feedMl','pumpMl']);
 const GROUPS={act:['actions','reactions'],feed:['milks','feedMl'],pump:['pumpMl','lumps']};
 let optTab='act';
-const defOpts=()=>{const r={off:{}};for(const k in KINDS){r[k]=[...DEF[k]];r.off[k]=[]}return r};
+const DEF_OFF={actions:['翻身','抬頭','抓握','踢腿','吸吮手指','揉眼睛','打哈欠','伸懶腰','微笑']};
+const defOpts=()=>{const r={off:{}};for(const k in KINDS){r[k]=[...DEF[k]];r.off[k]=[...(DEF_OFF[k]||[])]}return r};
 let opts=defOpts();
 let logs=[];          // {id,kind:'act'|'feed'|'pump',date,time,action,reactions,milk,ml,mins,end,left,right,lump,note,at}
+let lumpSide='R';
 let kind='act',selA='',selR=new Set(),selM='',selL={L:'',R:''},editId=null;
 const normKind=k=>k==='feed'||k==='pump'?k:'act';
 const toMin=t=>{const m=/^(\d\d):(\d\d)$/.exec(t||'');return m?+m[1]*60+ +m[2]:null};
@@ -253,7 +255,7 @@ function renderLumps(){
   for(const s of ['L','R'])$('lumps'+s).innerHTML=opts.lumps.map((o,i)=>{const on=selL[s]===o;
     if(!on&&!isOn('lumps',o))return '';
     return `<button type="button" class="chip" data-k="lumps" data-ls="${s}" data-i="${i}" aria-pressed="${on}">${esc(o)}</button>`}).join('')
-    +(s==='R'?'<button type="button" class="chip addchip" data-open="lumps">＋ 新增</button>':'');
+    +`<button type="button" class="chip addchip" data-open="lumps" data-oside="${s}">＋ 新增</button>`;
 }
 function renderChips(kind){
   if(kind==='lumps'){renderLumps();return}
@@ -356,7 +358,8 @@ document.addEventListener('click',async ev=>{
   const c=ev.target.closest('.chip');
   if(c){if(c.dataset.set){$('ml').value=c.dataset.set;return}
     if(c.dataset.ps){$('ml'+c.dataset.ps).value=c.dataset.v;updTot();return}
-    if(c.dataset.open){const row=document.querySelector(`.add[data-for="${c.dataset.open}"]`);row.hidden=!row.hidden;if(!row.hidden)row.querySelector('input').focus();return}
+    if(c.dataset.open){const row=document.querySelector(`.add[data-for="${c.dataset.open}"]`);
+      if(c.dataset.oside){const same=lumpSide===c.dataset.oside;lumpSide=c.dataset.oside;$('lumps'+lumpSide).parentNode.after(row);row.hidden=same&&!row.hidden?true:false}else row.hidden=!row.hidden;if(!row.hidden)row.querySelector('input').focus();return}
     const k=c.dataset.k;if(!k)return;const o=opts[k][+c.dataset.i];
     if(k==='actions')selA=selA===o?'':o;else if(k==='milks')selM=o;else if(k==='lumps'){const s=c.dataset.ls;selL[s]=selL[s]===o?'':o}else selR.has(o)?selR.delete(o):selR.add(o);
     renderChips(k);return}
@@ -399,7 +402,7 @@ function addOpt(k,sInp){
   if(!opts[k].includes(v)){opts[k].push(v);if(NUMK.has(k))opts[k]=numSort(opts[k])}
   opts.off[k]=opts.off[k].filter(x=>x!==v);   // 新增的選項自動勾選
   saveOpts();
-  if(!fromSettings){if(k==='actions')selA=v;else if(k==='milks')selM=v;else if(k!=='lumps')selR.add(v)}
+  if(!fromSettings){if(k==='actions')selA=v;else if(k==='milks')selM=v;else if(k==='lumps')selL[lumpSide]=v;else selR.add(v)}
   inp.value='';renderChips(k);renderFilter();
   if(!fromSettings){const row=document.querySelector(`.add[data-for="${k}"]`);if(row)row.hidden=true}
   if(fromSettings){renderSettings();const n=$('sAdd-'+k);if(n)n.focus()}
