@@ -69,7 +69,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .ent .acts{display:flex;gap:2px}
 .ent .acts button{min-width:44px;min-height:44px;background:none;border:0;color:var(--mute);font:inherit;font-size:14px;cursor:pointer}
 .empty{color:var(--mute);text-align:center;padding:36px 0}
-.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--bg);border:1.5px solid var(--line);border-radius:16px;padding:4px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--bg);border:1.5px solid var(--line);border-radius:16px;padding:4px}
 .seg button{min-height:44px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
 .ml{display:flex;align-items:center;gap:8px}
@@ -77,10 +77,11 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .ml .u{font-size:18px;color:var(--mute)}
 .ml .pm{width:52px;min-height:56px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:20px;cursor:pointer}
 .presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.ent.feed .a,.ent.pump .a{color:var(--acc)}
+.ent.feed .a,.ent.pump .a,.ent .tmp{color:var(--acc)}
 .side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .side .ml input{font-size:24px;min-height:52px}
 .side .ml .pm{width:44px;min-height:52px}
+.ml.tml input::placeholder{color:var(--mute);opacity:.35}
 .side h3{font-size:16px;margin:0 0 6px;color:var(--mute);font-weight:500}
 .when{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1fr);gap:12px 8px;margin-top:16px;align-items:end}
 .when input{padding:8px 4px;font-size:15px;text-align:center;cursor:pointer}
@@ -165,6 +166,9 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
   <div class="sec"><h2>反應 <span class="status">可複選</span></h2></div>
   <div class="chips" id="reactions"></div>
   <div class="add" data-for="reactions" hidden><input type="text" id="newReaction" placeholder="新增反應，例如：咯咯笑" maxlength="20"><button type="button" class="btn" data-add="reactions">加入</button></div>
+
+  <div class="sec"><h2>體溫 <span class="status">選填，按 ＋／− 從 36.6 開始</span></h2><button type="button" class="link" id="tempClear" hidden>不記體溫</button></div>
+  <div class="ml tml"><button type="button" class="pm" data-tmp="-1" aria-label="減 0.1 度">−</button><input type="number" id="temp" inputmode="decimal" min="30" max="45" step="0.1" placeholder="36.6" aria-label="體溫（°C）"><span class="u">°C</span><button type="button" class="pm" data-tmp="1" aria-label="加 0.1 度">+</button></div>
   </div>
 
   <div class="sec"><h2>備註</h2></div>
@@ -208,19 +212,22 @@ const nowT=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes
 const WD='日一二三四五六';
 const dayLabel=s=>{const [y,m,d]=s.split('-').map(Number);const w=new Date(y,m-1,d).getDay();const t=today();return (s===t?'今天 · ':'')+m+'月'+d+'日（'+WD[w]+'）'};
 
-const DEF={actions:['哭鬧','便便','尿尿','翻身','抬頭','抓握','踢腿','吸吮手指','揉眼睛','打哈欠','伸懶腰','微笑'],reactions:['開心','平靜','專注','好奇','想睡','煩躁','哭泣','驚嚇'],milks:['母奶','能恩'],lumps:['無硬塊','輕微硬塊','明顯硬塊','脹痛'],
-  feedMl:['60','90','120','150','180'],pumpMl:['60','100','150']};
+const DEF={actions:['便便','尿尿','翻身','抬頭','抓握','踢腿','揉眼睛','打哈欠','伸懶腰','微笑'],reactions:['開心','平靜','專注','好奇','想睡','煩躁','哭泣','驚嚇'],milks:['母奶','能恩'],lumps:['無硬塊','輕微硬塊','明顯硬塊','脹痛'],
+  feedMl:['60','80','90','120','150','180'],pumpMl:['60','100','150']};
 const KINDS={actions:'動作',reactions:'反應',milks:'奶的種類',feedMl:'喝奶量快速選擇（ml）',pumpMl:'擠奶量快速選擇（ml）',lumps:'硬塊感覺'};
 const NUMK=new Set(['feedMl','pumpMl']);
 const GROUPS={act:['actions','reactions'],feed:['milks','feedMl'],pump:['pumpMl','lumps']};
 let optTab='act';
-const DEF_OFF={actions:['翻身','抬頭','抓握','踢腿','吸吮手指','揉眼睛','打哈欠','伸懶腰','微笑']};
+const DEF_OFF={actions:['翻身','抬頭','抓握','踢腿','揉眼睛','打哈欠','伸懶腰','微笑'],reactions:['開心','平靜','專注','好奇','想睡','煩躁','驚嚇'],feedMl:['60','90','120','150','180'],pumpMl:['60']};
 const defOpts=()=>{const r={off:{}};for(const k in KINDS){r[k]=[...DEF[k]];r.off[k]=[...(DEF_OFF[k]||[])]}return r};
 let opts=defOpts();
 let logs=[];          // {id,kind:'act'|'feed'|'pump',date,time,action,reactions,milk,ml,mins,end,left,right,lump,note,at}
 let lumpSide='R';
 let kind='act',selA='',selR=new Set(),selM='',selL={L:'',R:''},editId=null;
 const normKind=k=>k==='feed'||k==='pump'?k:'act';
+const TEMP0='36.6';
+const fmtT=v=>(Math.round(v*10)/10).toFixed(1);
+const updTemp=()=>{$('tempClear').hidden=$('temp').value===''};
 const toMin=t=>{const m=/^(\d\d):(\d\d)$/.exec(t||'');return m?+m[1]*60+ +m[2]:null};
 const durMin=(s,e)=>{const a=toMin(s),b=toMin(e);if(a==null||b==null)return null;return (b-a+1440)%1440};
 const updDur=()=>{const d=durMin($('time').value,$('endT').value);$('durOut').innerHTML=$('endT').value&&d!=null?`共 <b>${d}</b> 分鐘`:'填結束時間'};
@@ -279,11 +286,11 @@ function route(force){const v=force||({'#options':'options','#records':'records'
   if(v==='options')renderSettings();if(v==='records')renderList();scrollTo(0,0)}
 function renderFilter(){
   const f=$('fAction'),v=f.value;
-  const all=[...new Set([...opts.actions,...logs.filter(l=>l.kind==='act').map(l=>l.action)])];
-  f.innerHTML='<option value="">全部紀錄</option><option value="__act">只看動作</option><option value="__feed">只看喝奶</option><option value="__pump">只看擠母奶</option>'+all.map(a=>`<option>${esc(a)}</option>`).join('');
+  const all=[...new Set([...opts.actions,...logs.filter(l=>l.kind==='act'&&l.action).map(l=>l.action)])];
+  f.innerHTML='<option value="">全部紀錄</option><option value="__act">只看動作</option><option value="__feed">只看喝奶</option><option value="__pump">只看擠母奶</option><option value="__temp">只看體溫</option>'+all.map(a=>`<option>${esc(a)}</option>`).join('');
   f.value=all.includes(v)||v.startsWith('__')?v:'';
 }
-const match=(l,fa)=>!fa||(fa.startsWith('__')?l.kind===fa.slice(2):l.kind==='act'&&l.action===fa);
+const match=(l,fa)=>!fa||(fa==='__temp'?l.temp>0:fa.startsWith('__')?l.kind===fa.slice(2):l.kind==='act'&&l.action===fa);
 function renderList(){
   const tn=logs.filter(l=>l.date===today()).length;$('logCount').textContent=tn?`今天 ${tn}`:'';
   const fa=$('fAction').value,fd=$('fDate').value;
@@ -312,7 +319,8 @@ function renderList(){
       (l.note?`<div class="n">${esc(l.note)}</div>`:'')+
       `</div><div class="acts">${readOnly?'':`<button data-ed="${esc(l.id)}">修改</button><button data-del="${esc(l.id)}">刪除</button>`}</div></div>`;
       continue}
-    html+=`<div class="ent"><div class="t">${esc(l.time)}</div><div><div class="a">${esc(l.action)}</div>`+
+    const tt=l.temp>0?`<span class="ml2 tmp">體溫 ${esc(fmtT(l.temp))} °C</span>`:'';
+    html+=`<div class="ent"><div class="t">${esc(l.time)}</div><div><div class="a">${l.action?esc(l.action)+(tt?' · ':''):''}${tt}</div>`+
       (l.reactions?.length?`<div class="r">${l.reactions.map(r=>`<span class="tag">${esc(r)}</span>`).join('')}</div>`:'')+
       (l.note?`<div class="n">${esc(l.note)}</div>`:'')+
       `</div><div class="acts">${readOnly?'':`<button data-ed="${esc(l.id)}">修改</button><button data-del="${esc(l.id)}">刪除</button>`}</div></div>`;
@@ -325,7 +333,7 @@ const renderAll=()=>{renderOpts();renderFilter();renderList()};
 function resetForm(){
   editId=null;selA='';selR=new Set();selL={L:'',R:''};
   if(!opts.milks.includes(selM))selM=opts.milks[0]||'';
-  $('date').value=openDate;$('time').value=openTime;$('note').value='';$('ml').value='';$('mins').value=15;
+  $('date').value=openDate;$('time').value=openTime;$('note').value='';$('ml').value='';$('mins').value=15;$('temp').value='';updTemp();
   $('endT').value='';$('mlL').value='';$('mlR').value='';updTot();updDur();
   for(const r of document.querySelectorAll('.add[data-for]'))r.hidden=true;
   $('editbar').hidden=true;$('save').textContent='儲存紀錄';renderOpts();
@@ -369,6 +377,8 @@ document.addEventListener('click',async ev=>{
   if(kb){setKind(kb.dataset.kind);return}
   const pm=ev.target.closest('[data-ml]');
   const pn=ev.target.closest('[data-min]');
+  const tp=ev.target.closest('[data-tmp]');
+  if(tp){const v=parseFloat($('temp').value);$('temp').value=Number.isFinite(v)?fmtT(Math.max(30,Math.min(45,v+(+tp.dataset.tmp)/10))):TEMP0;updTemp();return}
   if(pn){$('mins').value=Math.max(0,Math.min(180,(+$('mins').value||0)+(+pn.dataset.min)));return}
   if(pm){$('ml').value=Math.max(0,Math.min(999,(+$('ml').value||0)+(+pm.dataset.ml)));return}
   const rm=ev.target.closest('[data-rm]');
@@ -387,12 +397,12 @@ document.addEventListener('click',async ev=>{
       selL={L:l.lumpL||(l.lumpR?'':l.lump)||'',R:l.lumpR||''};
       for(const v of [selL.L,selL.R])if(v&&!opts.lumps.includes(v))opts.lumps.push(v)}
     else if(l.kind==='feed'){setKind('feed');selM=l.milk;$('ml').value=l.ml||'';$('mins').value=l.mins??'';if(l.milk&&!opts.milks.includes(l.milk))opts.milks.push(l.milk)}
-    else{setKind('act');selA=l.action;selR=new Set(l.reactions||[]);
+    else{setKind('act');selA=l.action||'';selR=new Set(l.reactions||[]);$('temp').value=l.temp>0?fmtT(l.temp):'';updTemp();
     for(const k of ['actions','reactions'])for(const v of (k==='actions'?[l.action]:l.reactions||[]))if(v&&!opts[k].includes(v))opts[k].push(v)}
     $('editbar').hidden=false;$('save').textContent='更新紀錄';renderOpts();
     goView('main');return}
   const d1=ev.target.closest('[data-del]');
-  if(d1){const l=logs.find(x=>x.id===d1.dataset.del);if(l&&await ask(`刪除 ${l.date} ${l.time}「${l.kind==='pump'?'擠母奶':l.kind==='feed'?'喝奶':l.action}」這筆紀錄？`)){await delLog(l.id);toast('已刪除')}}
+  if(d1){const l=logs.find(x=>x.id===d1.dataset.del);if(l&&await ask(`刪除 ${l.date} ${l.time}「${l.kind==='pump'?'擠母奶':l.kind==='feed'?'喝奶':l.action||'體溫 '+fmtT(l.temp)+'°C'}」這筆紀錄？`)){await delLog(l.id);toast('已刪除')}}
 });
 function addOpt(k,sInp){
   const fromSettings=!!sInp;
@@ -409,6 +419,8 @@ function addOpt(k,sInp){
 }
 for(const b of document.querySelectorAll('[data-otab]'))b.onclick=()=>{optTab=b.dataset.otab;renderSettings()};
 for(const id of ['mlL','mlR'])$(id).addEventListener('input',updTot);
+$('temp').addEventListener('input',updTemp);
+$('tempClear').onclick=()=>{$('temp').value='';updTemp()};
 $('endNow').onclick=()=>{$('endT').value=nowT();updDur()};
 for(const id of ['time','endT'])$(id).addEventListener('input',updDur);
 for(const id of ['date','time','endT'])$(id).addEventListener('click',e=>{try{e.target.showPicker()}catch(_){}});
@@ -422,7 +434,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.id&&t.id.startsWith('sAdd-')){e.preventDefault();addOpt(t.id.slice(5),t)}});
 const goView=v=>{try{history.replaceState(null,'',v==='main'?location.pathname+location.search:'#'+v)}catch(e){}route(v)};
-$('toOpts').onclick=()=>{optTab=kind;goView('options')};
+$('toOpts').onclick=()=>{optTab=GROUPS[kind]?kind:'act';goView('options')};
 $('toLog').onclick=()=>goView('records');
 $('backMain').onclick=()=>goView('main');
 $('backFromLog').onclick=()=>goView('main');
@@ -446,8 +458,10 @@ $('form').addEventListener('submit',async e=>{
     const mv=$('mins').value.trim(),mins=mv===''?null:Math.max(0,Math.round(+mv));
     rec={...base,kind:'feed',milk:selM,ml,mins};
   }else{
-    if(!selA){toast('請先選一個動作');return}
-    rec={...base,kind:'act',action:selA,reactions:opts.reactions.filter(r=>selR.has(r)).concat([...selR].filter(r=>!opts.reactions.includes(r)))};
+    const tv=$('temp').value.trim(),t=tv===''?null:parseFloat(tv);
+    if(t!=null&&!(t>=30&&t<=45)){toast('請填 30–45 度之間的體溫');return}
+    if(!selA&&t==null){toast('請選一個動作或填體溫');return}
+    rec={...base,kind:'act',action:selA,temp:t==null?null:Math.round(t*10)/10,reactions:opts.reactions.filter(r=>selR.has(r)).concat([...selR].filter(r=>!opts.reactions.includes(r)))};
   }
   if(!rec.date||!rec.time){toast('請填日期和時間');return}
   $('save').disabled=true;const ok=await saveLog(rec);$('save').disabled=readOnly;
@@ -459,10 +473,10 @@ $('fClear').onclick=()=>{$('fAction').value='';$('fDate').value='';onFilter()};
 $('copy').addEventListener('click',async()=>{
   const rows=[...logs].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   const q=s=>{s=String(s??'');return /[\t\n"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  const H=['日期','時間','結束','類型','動作／奶','反應／硬塊','ml','左ml','右ml','分鐘','備註'];
-  const row=l=>l.kind==='pump'?[l.date,l.time,l.end,'擠母奶','',(l.lumpL||l.lumpR)?[l.lumpL&&'左:'+l.lumpL,l.lumpR&&'右:'+l.lumpR].filter(Boolean).join(' '):l.lump,(l.left||0)+(l.right||0),l.left,l.right,durMin(l.time,l.end)??'',l.note]
-    :l.kind==='feed'?[l.date,l.time,'','喝奶',l.milk,'',l.ml,'','',l.mins??'',l.note]
-    :[l.date,l.time,'','動作',l.action,(l.reactions||[]).join('、'),'','','','',l.note];
+  const H=['日期','時間','結束','類型','動作／奶','反應／硬塊','ml','左ml','右ml','分鐘','體溫','備註'];
+  const row=l=>l.kind==='pump'?[l.date,l.time,l.end,'擠母奶','',(l.lumpL||l.lumpR)?[l.lumpL&&'左:'+l.lumpL,l.lumpR&&'右:'+l.lumpR].filter(Boolean).join(' '):l.lump,(l.left||0)+(l.right||0),l.left,l.right,durMin(l.time,l.end)??'','',l.note]
+    :l.kind==='feed'?[l.date,l.time,'','喝奶',l.milk,'',l.ml,'','',l.mins??'','',l.note]
+    :[l.date,l.time,'','動作',l.action,(l.reactions||[]).join('、'),'','','','',l.temp>0?fmtT(l.temp):'',l.note];
   const txt=[H.join('\t'),...rows.map(l=>row(l).map(q).join('\t'))].join('\n');
   try{await navigator.clipboard.writeText(txt);toast(`已複製 ${rows.length} 筆，可貼到試算表`)}catch(e){toast('無法複製')}
 });
@@ -486,7 +500,7 @@ $('status').textContent='連線中…';
   db.collection('logs').onSnapshot(s=>{
     if(!s.metadata.fromCache){got=true;clearTimeout(timer);$('status').textContent='已同步，家人可一起記錄。'}
     logs=s.docs.map(d=>{const x=d.data();return{id:d.id,kind:normKind(x.kind),end:String(x.end||''),left:Math.max(0,+x.left||0),right:Math.max(0,+x.right||0),lump:String(x.lump||''),lumpL:String(x.lumpL||''),lumpR:String(x.lumpR||''),date:String(x.date||''),time:String(x.time||''),action:String(x.action||''),
-      reactions:Array.isArray(x.reactions)?x.reactions.map(String):[],milk:String(x.milk||''),ml:Math.max(0,+x.ml||0),mins:Number.isFinite(x.mins)?Math.max(0,x.mins):null,note:String(x.note||''),at:+x.at||0}});
+      reactions:Array.isArray(x.reactions)?x.reactions.map(String):[],milk:String(x.milk||''),ml:Math.max(0,+x.ml||0),mins:Number.isFinite(x.mins)?Math.max(0,x.mins):null,temp:x.temp!=null&&Number.isFinite(+x.temp)?+x.temp:0,note:String(x.note||''),at:+x.at||0}});
     renderFilter();renderList();
   },e=>{clearTimeout(timer);$('status').textContent='無法讀取資料。'});
 })();
