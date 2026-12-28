@@ -139,6 +139,15 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .hb{display:grid;grid-template-columns:minmax(3em,auto) minmax(0,1fr) auto;gap:8px 10px;align-items:center;font-size:15px}
 .hb i{display:block;height:14px;background:var(--acc);border-radius:0 4px 4px 0}
 .hb b{font-variant-numeric:tabular-nums}
+.cmp{background:var(--soft);border-radius:16px;padding:14px;margin:0 0 14px}
+.cmp h2{font-size:18px;margin:0 0 2px}
+.cmp .df{margin:0 0 10px;font-size:15px}
+.cmp .g{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.cmp .bar{display:flex;gap:2px;height:16px}
+.cmp .bar i{display:block;background:var(--acc)}.cmp .bar i:last-child{border-radius:0 4px 4px 0}
+.cmp .bar i.rest{opacity:.4}
+.cmp .g>span:nth-child(3n){text-align:right;font-variant-numeric:tabular-nums;line-height:1.35}
+.cmp small{display:block;font-size:13px;color:var(--mute)}
 .tbl{overflow-x:auto}
 .tbl table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 .tbl th{font-weight:500;color:var(--mute);text-align:right;padding:6px 4px;white-space:nowrap}
@@ -215,6 +224,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 <div id="viewLog" hidden>
 <div class="top"><h1>紀錄</h1><button type="button" class="link" id="backFromLog">← 回填寫</button></div>
 <p class="sub"><button type="button" class="link" id="copy" style="padding:0">複製成表格</button></p>
+<section class="cmp" id="cmp" hidden></section>
 <div class="seg" role="group" aria-label="紀錄檢視"><button type="button" data-ltab="list" aria-pressed="true">列表</button><button type="button" data-ltab="stats" aria-pressed="false">分析</button></div>
 <section class="stat" id="stats" hidden></section>
 <section class="log" id="logSec" style="padding-top:8px">
@@ -336,7 +346,7 @@ function renderFilter(){
 }
 const match=(l,fa)=>!fa||(fa==='__temp'?l.temp>0:fa.startsWith('__')?l.kind===fa.slice(2):l.kind==='act'&&l.action===fa);
 function renderList(){
-  if(logTab==='stats')renderStats();
+  renderCmp();if(logTab==='stats')renderStats();
   const tn=logs.filter(l=>l.date===today()).length;$('logCount').textContent=tn?`今天 ${tn}`:'';
   const fa=$('fAction').value,fd=$('fDate').value;
   if(fd&&fd<SINCE&&!allLogs&&mode==='db'&&db&&db.email)loadAll();
@@ -394,6 +404,17 @@ const md=s=>+s.slice(5,7)+'/'+ +s.slice(8,10);
 const niceMax=v=>{if(v<=4)return Math.max(1,Math.ceil(v));const p=10**Math.floor(Math.log10(v));for(const k of [1,1.5,2,3,4,5,6,8,10])if(k*p>=v&&Number.isInteger(k*p))return k*p;return 10*p};
 const lastFeed=()=>{const now=Date.now();let b=null;for(const l of logs)if(l.kind==='feed'&&l.date&&l.time){const t=stamp(l);if(t<=now&&(b==null||t>b))b=t}return b};
 const sinceTxt=()=>{const t=lastFeed();return t==null?'—':fmtDur((Date.now()-t)/60000)};
+// 今天和前兩天的喝奶量：用「同一時間為止」比才公平，整天總量另外標
+function renderCmp(){
+  const n=new Date(),now=nowT(),box=$('cmp');
+  const D=['今天','昨天','前天'].map((name,i)=>{const d=dayStr(new Date(n.getFullYear(),n.getMonth(),n.getDate()-i)),f=logs.filter(l=>l.kind==='feed'&&l.date===d);
+    const sum=a=>a.reduce((s,l)=>s+(l.ml||0),0),all=sum(f);return{name,cnt:f.length,all,cut:i?sum(f.filter(l=>l.time<=now)):all}});
+  box.hidden=!D.some(d=>d.cnt);if(box.hidden)return;
+  const mx=Math.max(1,...D.map(d=>d.all)),t=D[0];
+  const df=D.slice(1).filter(d=>d.cnt).map(d=>{const x=t.all-d.cut;return `比${d.name}<b>${x?(x>0?'多 ':'少 ')+Math.abs(x)+' ml':'一樣'}</b>`}).join('，');
+  box.innerHTML=`<h2>喝奶量對比</h2><p class="df">${df?`到 ${now} 為止，${df}`:'前兩天沒有喝奶紀錄可以比。'}</p><div class="g">${D.map((d,i)=>`<span>${d.name}</span><span class="bar">${d.cut?`<i style="width:${d.cut/mx*100}%"></i>`:''}${d.all>d.cut?`<i class="rest" style="width:${(d.all-d.cut)/mx*100}%"></i>`:''}</span><span>${d.cnt?`<b>${d.all} ml</b><small>${d.cnt} 次${i?`・同時間 ${d.cut}`:''}</small>`:'<small>沒有紀錄</small>'}</span>`).join('')}</div>`
+    +(D.slice(1).some(d=>d.all>d.cut)?`<p class="hint">深色是到現在這個時間的量，淺色是之後喝的。</p>`:'');
+}
 function chartHtml(id,title,days,vals,unit,extra){
   const mx=niceMax(Math.max(...vals)),t=today(),n=days.length;
   const xs=n<=7?`<div class="xs">${days.map(d=>`<span>${d===t?'今天':md(d)}</span>`).join('')}</div>`
@@ -454,7 +475,7 @@ $('stats').addEventListener('click',e=>{
 for(const b of document.querySelectorAll('[data-ltab]'))b.onclick=()=>{logTab=b.dataset.ltab;
   for(const x of document.querySelectorAll('[data-ltab]'))x.setAttribute('aria-pressed',x===b);
   $('stats').hidden=logTab!=='stats';$('logSec').hidden=logTab!=='list';renderList()};
-setInterval(()=>{const e=$('sinceFeed');if(e&&logTab==='stats')e.textContent=sinceTxt()},30000);
+setInterval(()=>{if(!$('viewLog').hidden)renderCmp();const e=$('sinceFeed');if(e&&logTab==='stats')e.textContent=sinceTxt()},30000);
 
 // ---------- storage ops ----------
 async function saveOpts(){
