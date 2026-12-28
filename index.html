@@ -198,7 +198,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 
 <div class="bbar" role="group" aria-label="選擇寶寶" hidden></div>
 <form class="card" id="form" autocomplete="off">
-  <div class="seg" role="group" aria-label="紀錄類型"><button type="button" data-kind="act" aria-pressed="true">動作</button><button type="button" data-kind="feed" aria-pressed="false">喝奶</button><button type="button" data-kind="pump" aria-pressed="false">擠母奶</button></div>
+  <div class="seg" role="group" aria-label="紀錄類型"><button type="button" data-kind="feed" aria-pressed="true">喝奶</button><button type="button" data-kind="act" aria-pressed="false">動作</button><button type="button" data-kind="pump" aria-pressed="false">擠母奶</button></div>
 
   <div class="when">
     <div><label class="f" for="date">日期</label><input type="date" id="date" required></div>
@@ -221,7 +221,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
   <div class="add" data-for="lumps" hidden><input type="text" id="newLump" placeholder="新增感覺" maxlength="20"><button type="button" class="btn" data-add="lumps">加入</button></div>
   </div>
 
-  <div id="feedBox" hidden>
+  <div id="feedBox">
   <div class="sec"><h2>奶的種類</h2></div>
   <div class="chips" id="milks"></div>
   <div class="add" data-for="milks" hidden><input type="text" id="newMilk" placeholder="新增種類" maxlength="20"><button type="button" class="btn" data-add="milks">加入</button></div>
@@ -233,7 +233,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
   <div class="add" data-for="feedMins" hidden><input type="number" id="newMins" inputmode="numeric" min="1" max="180" placeholder="新增分鐘數，例如：25" aria-label="新增餵食時間（分鐘）"><button type="button" class="btn" data-add="feedMins">加入</button></div>
   </div>
 
-  <div id="actBox">
+  <div id="actBox" hidden>
   <div class="sec"><h2>動作</h2></div>
   <div class="chips" id="actions"></div>
   <div class="add" data-for="actions" hidden><input type="text" id="newAction" placeholder="新增動作，例如：爬行" maxlength="20"><button type="button" class="btn" data-add="actions">加入</button></div>
@@ -246,7 +246,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
   <div class="ml tml"><button type="button" class="pm" data-tmp="-1" aria-label="減 0.1 度">−</button><input type="number" id="temp" inputmode="decimal" min="30" max="45" step="0.1" placeholder="36.6" aria-label="體溫（°C）"><span class="u">°C</span><button type="button" class="pm" data-tmp="1" aria-label="加 0.1 度">+</button></div>
   </div>
 
-  <div class="sec"><h2><span id="noteLbl">註記</span> <span class="status" id="noteTip">可以只寫註記就儲存</span></h2></div>
+  <div class="sec"><h2><span id="noteLbl">備註</span> <span class="status" id="noteTip" hidden>可以只寫註記就儲存</span></h2></div>
   <input type="text" id="note" placeholder="選填" maxlength="200">
 
   <div class="formbar" id="editbar" hidden>正在修改一筆紀錄 <button type="button" class="link" id="cancelEdit">取消</button></div>
@@ -277,7 +277,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 <p class="sub">有勾的選項才會出現在紀錄表單上。取消勾選或刪除，不會影響已經存好的紀錄。</p>
 <div class="sec" style="margin-top:0"><h2>要記錄的功能 <span class="status">有勾的才會出現在填寫頁</span></h2></div>
 <div class="kinds" id="kinds"></div>
-<div class="seg" role="group" aria-label="設定分類"><button type="button" data-otab="act" aria-pressed="true">動作</button><button type="button" data-otab="feed" aria-pressed="false">喝奶</button><button type="button" data-otab="pump" aria-pressed="false">擠母奶</button><button type="button" data-otab="members" aria-pressed="false" id="otabMem" hidden>照顧人</button></div>
+<div class="seg" role="group" aria-label="設定分類"><button type="button" data-otab="feed" aria-pressed="true">喝奶</button><button type="button" data-otab="act" aria-pressed="false">動作</button><button type="button" data-otab="pump" aria-pressed="false">擠母奶</button><button type="button" data-otab="members" aria-pressed="false" id="otabMem" hidden>照顧人</button></div>
 <div id="optSecs"></div>
 <div class="card" id="instBox" hidden style="margin-top:28px"><b>裝成 App</b><p class="hint" id="instTxt" style="margin:4px 0 0"></p><button type="button" class="btn" id="instGo" hidden style="margin-top:12px;width:100%">安裝到手機</button></div>
 </div>
@@ -301,7 +301,7 @@ const DEF={actions:['便便','尿尿','翻身','抬頭','抓握','踢腿','揉�
 const KINDS={actions:'動作',amounts:'份量',milks:'奶的種類',feedMl:'喝奶量快速選擇（ml）',pumpMl:'擠奶量快速選擇（ml）',feedMins:'餵食時間（分鐘）',lumps:'硬塊感覺'};
 const NUMK=new Set(['feedMl','pumpMl','feedMins']);
 const GROUPS={act:['actions','amounts'],feed:['milks','feedMl','feedMins'],pump:['pumpMl','lumps']};
-let optTab='act';
+let optTab='feed';
 const DEF_OFF={actions:['翻身','抬頭','抓握','踢腿','揉眼睛','打哈欠','伸懶腰','微笑'],feedMl:['60','90','120','150','180'],pumpMl:['60']};
 const defOpts=()=>{const r={off:{}};for(const k in KINDS){r[k]=[...DEF[k]];r.off[k]=[...(DEF_OFF[k]||[])]}return r};
 let opts=defOpts();
@@ -319,7 +319,7 @@ const babyList=()=>Object.entries(mine).sort((a,b)=>a[1].localeCompare(b[1],'zh-
 const manyBabies=()=>Object.keys(mine).length>1;
 const saveTxt=()=>manyBabies()&&baby.name?`儲存「${baby.name}」的紀錄`:'儲存紀錄';
 let logTab='list',statN=7,statSel=today(),statOpen=false;
-let kind='act',selA='',selR=new Set(),selM='',selL={L:'',R:''},editId=null;
+let kind='feed',selA='',selR=new Set(),selM='',selL={L:'',R:''},editId=null;
 const normKind=k=>k==='feed'||k==='pump'?k:'act';
 const TEMP0='36.6';
 const fmtT=v=>(Math.round(v*10)/10).toFixed(1);
@@ -333,7 +333,7 @@ let db=null,mode='local',readOnly=false;
 const fixOpts=o=>{const r=defOpts();for(const k in KINDS){if(Array.isArray(o?.[k]))r[k]=o[k].map(String);if(Array.isArray(o?.off?.[k]))r.off[k]=o.off[k].map(String)}if(Array.isArray(o?.off?.kinds))r.off.kinds=o.off.kinds.map(String);return r};
 const isOn=(k,o)=>!opts.off[k].includes(o);
 // 記錄功能：動作、喝奶預設啟用；擠母奶預設關閉，但沒設定過又已經有擠奶紀錄的寶寶維持啟用
-const KN={act:'動作',feed:'喝奶',pump:'擠母奶'};
+const KN={feed:'喝奶',act:'動作',pump:'擠母奶'};
 const kindOn=k=>opts.off.kinds?!opts.off.kinds.includes(k):k!=='pump'||logs.some(l=>l.kind==='pump');
 function renderKinds(){
   const on=Object.keys(KN).filter(kindOn);
