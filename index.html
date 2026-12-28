@@ -31,6 +31,7 @@ h1{font-size:32px;line-height:1.05;margin:8px 0 4px;text-wrap:balance}
 .card{background:var(--soft);border-radius:22px;padding:18px 16px}
 .gate{margin-bottom:14px}.gate h2{font-size:20px;margin:0}.gate label.f{margin:12px 0 4px}.gate form .btn{width:100%;min-height:52px;margin-top:14px;font-size:17px;background:var(--acc);color:var(--accInk)}.gate form:not([hidden])+form{margin-top:22px;padding-top:18px;border-top:1.5px solid var(--line)}.btn:disabled{opacity:.5}
 .code{font-size:32px;font-weight:700;letter-spacing:.1em;text-align:center;margin:4px 0;user-select:all}
+.bbar{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding:2px}.bbar .chip{flex:none;font-weight:700}
 .two{display:flex;gap:8px;margin-top:10px}.two .btn{flex:1;padding:0 8px}
 #migBar{margin:0 0 14px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -185,6 +186,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 </div>
 <div class="formbar" id="migBar" hidden>這支手機有 <b id="migN"></b> 筆還沒上傳的紀錄 <button type="button" class="link" id="migGo">上傳到雲端</button><button type="button" class="link" id="migNo">不用</button></div>
 
+<div class="bbar" role="group" aria-label="選擇寶寶" hidden></div>
 <form class="card" id="form" autocomplete="off">
   <div class="seg" role="group" aria-label="紀錄類型"><button type="button" data-kind="act" aria-pressed="true">動作</button><button type="button" data-kind="feed" aria-pressed="false">喝奶</button><button type="button" data-kind="pump" aria-pressed="false">擠母奶</button></div>
 
@@ -245,6 +247,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 <div id="viewLog" hidden>
 <div class="top"><h1>紀錄</h1><button type="button" class="link" id="backFromLog">← 回填寫</button></div>
 <p class="sub"><button type="button" class="link" id="copy" style="padding:0">複製成表格</button></p>
+<div class="bbar" role="group" aria-label="選擇寶寶" hidden></div>
 <section class="cmp" id="cmp" hidden></section>
 <div class="seg" role="group" aria-label="紀錄檢視"><button type="button" data-ltab="list" aria-pressed="true">列表</button><button type="button" data-ltab="stats" aria-pressed="false">分析</button></div>
 <section class="stat" id="stats" hidden></section>
@@ -298,7 +301,10 @@ document.getElementById('moreGo').onclick=loadAll;
 let logs=[];        // {id,kind:'act'|'feed'|'pump',date,time,action,reactions,milk,ml,mins,end,left,right,lump,note,at}
 let lumpSide='R';
 let selT='15';   // 餵食時間（分鐘），空字串＝不記
-let synced=false;
+let baby={},carers=[],synced=false,mine={};      // mine：我照顧的寶寶 {代號:名字}
+const babyList=()=>Object.entries(mine).sort((a,b)=>a[1].localeCompare(b[1],'zh-TW')||(a[0]<b[0]?-1:1));   // 順序固定，才不會按錯
+const manyBabies=()=>Object.keys(mine).length>1;
+const saveTxt=()=>manyBabies()&&baby.name?`儲存「${baby.name}」的紀錄`:'儲存紀錄';
 let logTab='list',statN=7,statSel=today(),statOpen=false;
 let kind='act',selA='',selR=new Set(),selM='',selL={L:'',R:''},editId=null;
 const normKind=k=>k==='feed'||k==='pump'?k:'act';
@@ -418,7 +424,7 @@ function resetForm(){
   $('date').value=openDate;$('time').value=openTime;$('note').value='';$('ml').value='';selT='15';$('temp').value='';updTemp();
   $('endT').value='';$('mlL').value='';$('mlR').value='';updTot();updDur();
   for(const r of document.querySelectorAll('.add[data-for]'))r.hidden=true;
-  $('editbar').hidden=true;$('save').textContent='儲存紀錄';renderOpts();
+  $('editbar').hidden=true;$('save').textContent=saveTxt();renderOpts();
 }
 
 // ---------- 分析 ----------
@@ -700,7 +706,6 @@ const CODE_DAYS=7,ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(b=>ABC[b&31]).join('');
 const cleanCode=v=>v.toUpperCase().replace(/[^A-Z0-9]/g,'');
 const showCode=c=>c.slice(0,4)+'-'+c.slice(4);
-let baby={},carers=[];
 const syncTxt=()=>(baby.name?baby.name+' · ':'')+'已同步';
 const amOwner=()=>!!db&&baby.owner===db.uid;
 const codeLive=()=>baby.code&&baby.codeEnds>Date.now();
@@ -711,14 +716,33 @@ function renderMembers(){
   +(own?`<div class="card"><b>邀請代碼</b>${codeLive()?`<div class="code">${esc(showCode(baby.code))}</div><p class="hint" style="text-align:center">${esc(new Date(baby.codeEnds).toLocaleDateString('zh-TW',{month:'long',day:'numeric'}))}前有效，可以給多個人用</p><div class="two"><button type="button" class="btn" id="cShare">傳給家人</button><button type="button" class="btn ghost" id="cNew">換新代碼</button></div>`
     :`<p class="hint">家人打開這個網頁，輸入代碼就能加入，不用登入 Google。</p><button type="button" class="btn" id="cNew" style="width:100%;margin-top:12px">產生代碼</button>`}</div>`:'')
   +`<div class="sec"><h2>照顧人 <span class="status">${carers.length} 人</span></h2></div><ul class="optlist">${carers.map(c=>`<li><label>${esc(c.name)}<span class="status">${[c.role==='owner'?'管理者':'',c.id===me?'你':''].filter(Boolean).join('・')}</span></label>${own&&c.role!=='owner'?`<button type="button" class="del" data-mrm="${esc(c.id)}">移除</button>`:''}</li>`).join('')}</ul>`
-  +(own?'':'<button type="button" class="link" id="cLeave" style="margin-top:12px">離開這個寶寶</button>');
+  +(own?'':'<button type="button" class="link" id="cLeave" style="margin-top:12px">離開這個寶寶</button>')
+  +`<div class="sec" style="margin-top:28px"><h2>我照顧的寶寶</h2></div><ul class="optlist">${babyList().map(([id,n])=>`<li><label>${esc(n||'寶寶')}${id===db.bid?'<span class="status">目前</span>':''}</label>${id===db.bid?'':`<button type="button" class="del" data-baby="${esc(id)}">切換</button>`}</li>`).join('')}</ul>
+  <div class="two"><button type="button" class="btn" id="nbOpen">新增寶寶</button><button type="button" class="btn ghost" id="jcOpen">用代碼加入</button></div>`
+  +(addMode==='new'?`<div class="add"><input type="text" id="nbName" maxlength="20" placeholder="寶寶名字" aria-label="新寶寶的名字"><button type="button" class="btn" id="nbGo">建立</button></div><p class="hint">會有自己的紀錄和代碼，跟目前的寶寶分開。</p>`
+   :addMode==='join'?`<div class="add"><input type="text" id="jcCode" maxlength="12" placeholder="邀請代碼" aria-label="邀請代碼" autocapitalize="characters" spellcheck="false"><button type="button" class="btn" id="jcGo">加入</button></div>`:'');
 }
-const memBusy=()=>['bName'].includes(document.activeElement?.id);
+let addMode='';
+const memBusy=()=>['bName','nbName','jcCode'].includes(document.activeElement?.id)||!!($('nbName')?.value||$('jcCode')?.value);
+function drawBabies(){
+  for(const b of document.querySelectorAll('.bbar')){b.hidden=!manyBabies();
+    b.innerHTML=babyList().map(([id,n])=>`<button type="button" class="chip" data-baby="${esc(id)}" aria-pressed="${id===db.bid}">${esc(n||'寶寶')}</button>`).join('')}
+  if(!editId)$('save').textContent=saveTxt();
+}
 const drawMembers=()=>{if(optTab==='members'&&!$('viewOpts').hidden&&!memBusy())renderMembers()};
 document.addEventListener('click',async ev=>{
-  const id=ev.target.id,rm=ev.target.closest('[data-mrm]');
-  if(!db||!db.fb||(!rm&&!['bRen','bSave','cNew','cShare','cLeave'].includes(id)))return;
+  const id=ev.target.id,rm=ev.target.closest('[data-mrm]'),sw=ev.target.closest('[data-baby]');
+  if(!db||!db.fb||(!rm&&!sw&&!['bRen','bSave','cNew','cShare','cLeave','nbOpen','nbGo','jcOpen','jcGo'].includes(id)))return;
+  const go=id==='nbGo'||id==='jcGo'?ev.target:null;
   try{
+    if(sw){const to=sw.dataset.baby;if(to===db.bid)return;
+      const dirty=$('note').value||$('ml').value||$('mlL').value||$('mlR').value||$('temp').value||selA||editId;
+      if(!dirty||await ask('還沒儲存的內容會清掉，要切換寶寶嗎？','切換'))db.switchTo(to);return}
+    if(id==='nbOpen'||id==='jcOpen'){const m=id==='nbOpen'?'new':'join';addMode=addMode===m?'':m;renderMembers();$(m==='new'?'nbName':'jcCode')?.focus();return}
+    if(id==='nbGo'){const n=$('nbName').value.trim();if(!n){toast('請填寶寶名字');return}
+      if(db.anon()&&!await ask('新增寶寶的人就是管理者，要先綁定 Google 帳號，換手機才不會失去管理權。','綁定 Google'))return;
+      go.disabled=true;await db.addBaby(n);return}
+    if(id==='jcGo'){const c=cleanCode($('jcCode').value);if(c.length!==8){toast('代碼是 8 個英文或數字');return}go.disabled=true;await db.joinCode(c);return}
     if(id==='bRen'){$('bRow').hidden=false;$('bName').focus()}
     else if(id==='bSave'){const n=$('bName').value.trim();if(!n){toast('請填寶寶名字');return}await db.rename(n);$('bName').blur();renderMembers();toast('已更新')}
     else if(id==='cNew'){if(codeLive()&&!await ask('換新代碼後，舊代碼就不能用了。已經加入的人不受影響。','換新代碼'))return;await db.makeCode()}
@@ -727,12 +751,12 @@ document.addEventListener('click',async ev=>{
     else if(id==='cLeave'){if(await ask('離開後就看不到紀錄，要再加入得重新輸入代碼。','離開'))await db.leave()}
     else if(rm){const c=carers.find(x=>x.id===rm.dataset.mrm);
       if(c&&await ask(`移除「${c.name}」？對方之後看不到紀錄，目前的代碼也會一起作廢。已存的紀錄不受影響。`,'移除')){await db.removeCarer(c.id);toast('已移除')}}
-  }catch(e){console.error(e);toast(navigator.onLine?'沒有成功，請再試一次':'沒有網路，請連線後再試')}
+  }catch(e){console.error(e);if(go)go.disabled=false;toast(navigator.onLine?db.why(e):'沒有網路，請連線後再試')}
 });
 function watchBaby(){
   $('otabMem').hidden=false;
-  db.watch(b=>{baby=b;if(synced)$('status').textContent=syncTxt();drawMembers()},
-    cs=>{carers=cs;drawMembers()});
+  db.watch(b=>{baby=b;if(synced)$('status').textContent=syncTxt();drawBabies();drawMembers()},
+    cs=>{carers=cs;drawMembers()},()=>{drawBabies();drawMembers()});
 }
 function gate(on){$('gate').hidden=!on;$('form').hidden=on;if(on)$('status').textContent='先加入寶寶，就能開始記錄'}
 async function fbStart(){
@@ -743,20 +767,24 @@ async function fbStart(){
   const app=A.initializeApp(FB),auth=U.getAuth(app);
   let fs;try{fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache()})}catch(e){fs=F.getFirestore(app)}
   const ref=(...p)=>F.doc(fs,p.join('/')),col=(...p)=>F.collection(fs,p.join('/'));
-  // 這支手機加入了哪個寶寶：先看手機裡記的（離線也能開），沒有再問雲端
+  // 我照顧哪些寶寶、這支手機正在看哪一個：先看手機裡記的（離線也能開），沒有再問雲端
   const BK='babylog.baby';
-  const keep=(uid,bid)=>{try{bid?localStorage.setItem(BK,JSON.stringify({uid,bid})):localStorage.removeItem(BK)}catch(e){}};
-  const findBaby=async u=>{try{const k=JSON.parse(localStorage.getItem(BK));if(k&&k.uid===u.uid&&k.bid)return k.bid}catch(e){}
-    const s=await F.getDoc(ref('users',u.uid));const b=s.exists()?s.data().baby:'';if(b)keep(u.uid,b);return b||''};
-  const settle=async(u,bid)=>{await F.setDoc(ref('users',u.uid),{baby:bid});keep(u.uid,bid)};
-  const create=async(u,name,me)=>{const bid=F.doc(F.collection(fs,'babies')).id,w=F.writeBatch(fs);
-    w.set(ref('babies',bid),{name,owner:u.uid,createdAt:Date.now(),oldMoved:false});
-    w.set(ref('babies',bid,'carers',u.uid),{name:me,role:'owner',joinedAt:Date.now()});await w.commit();await settle(u,bid)};
+  const keep=(uid,bid)=>{try{bid?localStorage.setItem(BK,JSON.stringify({uid,bid,babies:mine})):localStorage.removeItem(BK)}catch(e){}};
+  const listOf=d=>({...(d.babies||(d.baby?{[d.baby]:''}:{}))});
+  const findBaby=async u=>{try{const k=JSON.parse(localStorage.getItem(BK));if(k&&k.uid===u.uid&&k.bid){mine=k.babies||{[k.bid]:''};return k.bid}}catch(e){}
+    const s=await F.getDoc(ref('users',u.uid)),d=s.exists()?s.data():{};mine=listOf(d);
+    const b=d.baby in mine?d.baby:Object.keys(mine)[0]||'';if(b)keep(u.uid,b);return b};
+  const settle=async(u,bid,name)=>{await F.setDoc(ref('users',u.uid),{baby:bid,babies:{[bid]:name}},{merge:true});mine={...mine,[bid]:name};keep(u.uid,bid)};
+  const create=async(u,name,me,via)=>{const bid=F.doc(F.collection(fs,'babies')).id,w=F.writeBatch(fs);
+    // 只有管理者的第一個寶寶要搬舊紀錄
+    const oldMoved=!!via||u.email!==OWNER||(await F.getDocFromServer(ref('config/migrated'))).exists();
+    w.set(ref('babies',bid),{name,owner:u.uid,createdAt:Date.now(),oldMoved,...(via?{via}:{})});
+    w.set(ref('babies',bid,'carers',u.uid),{name:me,role:'owner',joinedAt:Date.now()});await w.commit();await settle(u,bid,name)};
   const join=async(u,code,me)=>{const c=await F.getDoc(ref('codes',code));
     if(!c.exists()||c.data().expires.toMillis()<=Date.now())throw {code:'bad-code'};
-    const bid=c.data().baby;let inside=false;try{inside=(await F.getDoc(ref('babies',bid))).exists()}catch(e){}
-    if(!inside)await F.setDoc(ref('babies',bid,'carers',u.uid),{name:me,role:'carer',code,joinedAt:Date.now()});
-    await settle(u,bid)};
+    const bid=c.data().baby,look=()=>F.getDocFromServer(ref('babies',bid));let inside=null;try{inside=await look()}catch(e){if(e.code!=='permission-denied')throw e}
+    if(!inside||!inside.exists())await F.setDoc(ref('babies',bid,'carers',u.uid),{name:me,role:'carer',code,joinedAt:Date.now()});
+    await settle(u,bid,(await look()).data().name)};
   // 把舊版（email 名單共用）的紀錄搬進新的寶寶；中途斷掉，下次打開會重來
   const moveOld=async bid=>{const [ls,op]=await Promise.all([F.getDocsFromServer(col('logs')),F.getDocFromServer(ref('config/options'))]);
     const d=ls.docs;for(let i=0;i<d.length;i+=400){const w=F.writeBatch(fs);for(const x of d.slice(i,i+400))w.set(ref('babies',bid,'logs',x.id),x.data());await w.commit()}
@@ -764,7 +792,8 @@ async function fbStart(){
     const w=F.writeBatch(fs);w.set(ref('config/migrated'),{at:Date.now(),baby:bid});w.update(ref('babies',bid),{oldMoved:true});await w.commit();
     if(d.length)toast(`原本的 ${d.length} 筆紀錄已帶過來`)};
   const why=e=>({'bad-code':'代碼不對或已過期，請再確認','permission-denied':'代碼不對或已過期，請再確認','unavailable':'沒有網路，請連線後再試','auth/network-request-failed':'沒有網路，請連線後再試',
-    'auth/operation-not-allowed':'管理者還沒開啟免登入加入','auth/admin-restricted-operation':'管理者還沒開啟免登入加入'}[e&&e.code]||'沒有成功，請再試一次');
+    'auth/operation-not-allowed':'管理者還沒開啟免登入加入','auth/admin-restricted-operation':'管理者還沒開啟免登入加入',
+    'auth/credential-already-in-use':'這個 Google 帳號已經用過了，請先登出，改用 Google 登入','auth/popup-blocked':'登入視窗被擋住了，請允許彈出視窗','auth/popup-closed-by-user':'還沒綁定 Google','auth/cancelled-popup-request':'還沒綁定 Google'}[e&&e.code]||'沒有成功，請再試一次');
   const setup=u=>new Promise(res=>{gate(true);$('gLogout').hidden=!u;
     const boss=!!u&&u.email===OWNER;$('gNew').hidden=!boss;$('gGoogle').hidden=!!u&&!u.isAnonymous;
     const h=/^#join=([\w-]+)/.exec(location.hash);if(h&&!$('gCode').value)$('gCode').value=showCode(cleanCode(h[1]));
@@ -782,18 +811,30 @@ async function fbStart(){
   let user=await new Promise(res=>{const off=U.onAuthStateChanged(auth,u=>{off();res(u)})}),bid='';
   $('gLogout').onclick=async()=>{if(user&&user.isAnonymous&&bid&&!await ask('這支手機是用代碼加入的，登出後要重新輸入代碼才能再看。','登出'))return;keep();await U.signOut(auth);location.reload()};
   try{const m=sessionStorage.getItem('babylog.msg');if(m){sessionStorage.removeItem('babylog.msg');$('gMsg').textContent=m;$('gMsg').hidden=false}}catch(e){}
-  while(!user||!(bid=await findBaby(user)))user=await setup(user);
+  let fresh=false;while(!user||!(bid=await findBaby(user))){user=await setup(user);fresh=true}
   gate(false);$('gLogout').hidden=false;
-  if(location.hash.startsWith('#join='))history.replaceState(null,'',location.pathname+location.search);
-  const forget=async msg=>{keep();try{await F.setDoc(ref('users',user.uid),{baby:''})}catch(e){}try{sessionStorage.setItem('babylog.msg',msg)}catch(e){}location.reload()};
+  const inv=/^#join=([\w-]+)/.exec(location.hash);
+  if(inv){history.replaceState(null,'',location.pathname+location.search);const c=cleanCode(inv[1]);
+    if(c.length===8&&!fresh)setTimeout(async()=>{if(await ask(`要用代碼 ${showCode(c)} 加入另一個寶寶嗎？`,'加入'))try{await db.joinCode(c)}catch(e){console.error(e);toast(why(e))}},800)}
+  const say=(k,m)=>{try{sessionStorage.setItem(k,m)}catch(e){}};
+  try{const m=sessionStorage.getItem('babylog.toast');if(m){sessionStorage.removeItem('babylog.toast');toast(m)}}catch(e){}
+  const forget=async msg=>{const {[bid]:_,...rest}=mine,next=Object.keys(rest)[0]||'';mine=rest;keep(user.uid,next);
+    try{await F.updateDoc(ref('users',user.uid),{baby:next,['babies.'+bid]:F.deleteField()})}catch(e){}
+    say(next?'babylog.toast':'babylog.msg',msg);location.reload()};
   let going=false;
   const lost=()=>{if(!going){going=true;forget('你已經不在照顧人名單裡。要再加入，請跟管理者要代碼。')}};
-  return {fb:true,uid:user.uid,
+  const google=async()=>{const p=new U.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await U.linkWithPopup(user,p);await user.getIdToken(true)};
+  return {fb:true,uid:user.uid,bid,why,anon:()=>user.isAnonymous,
+    switchTo:id=>{keep(user.uid,id);location.reload()},
+    addBaby:async name=>{if(user.isAnonymous)await google();await create(user,name,(carers.find(c=>c.id===user.uid)||{}).name||'照顧人',bid);say('babylog.toast',`已新增「${name}」`);history.replaceState(null,'',location.pathname+location.search);location.reload()},
+    joinCode:async code=>{await join(user,code,(carers.find(c=>c.id===user.uid)||{}).name||'照顧人');say('babylog.toast','已加入');history.replaceState(null,'',location.pathname+location.search);location.reload()},
     doc:p=>({set:d=>F.setDoc(ref('babies',bid,p),d),onSnapshot:(cb,err)=>F.onSnapshot(ref('babies',bid,p),s=>cb({exists:s.exists(),data:()=>s.data()}),err)}),
     collection:c=>({doc:id=>({set:d=>F.setDoc(ref('babies',bid,c,id),d),delete:()=>F.deleteDoc(ref('babies',bid,c,id))}),
       onSnapshot:(cb,err,since)=>F.onSnapshot(since?F.query(col('babies',bid,c),F.where('date','>=',since)):col('babies',bid,c),{includeMetadataChanges:true},cb,err)}),
-    watch:(onBaby,onCarers)=>{let tried=false;
-      F.onSnapshot(ref('babies',bid),s=>{if(!s.exists())return;const b=s.data();onBaby(b);
+    watch:(onBaby,onCarers,onMine)=>{let tried=false;
+      F.onSnapshot(ref('users',user.uid),s=>{if(going||s.metadata.fromCache||!s.exists())return;mine={[bid]:baby.name||mine[bid]||'',...listOf(s.data())};if(baby.name)mine[bid]=baby.name;keep(user.uid,bid);onMine()},()=>{});
+      F.onSnapshot(ref('babies',bid),s=>{if(!s.exists())return;const b=s.data();const old=mine[bid];mine[bid]=b.name;keep(user.uid,bid);onBaby(b);
+        if(old!==b.name&&!s.metadata.fromCache)F.setDoc(ref('users',user.uid),{baby:bid,babies:{[bid]:b.name}},{merge:true}).catch(()=>{});
         if(b.oldMoved===false&&user.email===OWNER&&!tried&&!s.metadata.fromCache){tried=true;moveOld(bid).catch(e=>{console.error(e);toast('舊紀錄還沒搬完，下次打開會再試')})}},()=>{});
       F.onSnapshot(col('babies',bid,'carers'),s=>{if(!s.metadata.fromCache&&!s.docs.some(d=>d.id===user.uid))return lost();
         onCarers(s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.joinedAt-b.joinedAt))},e=>{if(e.code==='permission-denied')lost()})},
