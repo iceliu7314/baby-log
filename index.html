@@ -240,7 +240,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
   <div class="ml tml"><button type="button" class="pm" data-tmp="-1" aria-label="減 0.1 度">−</button><input type="number" id="temp" inputmode="decimal" min="30" max="45" step="0.1" placeholder="36.6" aria-label="體溫（°C）"><span class="u">°C</span><button type="button" class="pm" data-tmp="1" aria-label="加 0.1 度">+</button></div>
   </div>
 
-  <div class="sec"><h2>備註</h2></div>
+  <div class="sec"><h2><span id="noteLbl">註記</span> <span class="status" id="noteTip">可以只寫註記就儲存</span></h2></div>
   <input type="text" id="note" placeholder="選填" maxlength="200">
 
   <div class="formbar" id="editbar" hidden>正在修改一筆紀錄 <button type="button" class="link" id="cancelEdit">取消</button></div>
@@ -337,6 +337,7 @@ function renderKinds(){
   $('kinds').innerHTML=Object.keys(KN).map(k=>`<label><input type="checkbox" data-kon="${k}" ${on.includes(k)?'checked':''}>${KN[k]}</label>`).join('');
 }
 function setKind(k){kind=k;$('feedBox').hidden=k!=='feed';$('pumpBox').hidden=k!=='pump';$('actBox').hidden=k!=='act';
+  $('noteLbl').textContent=k==='act'?'註記':'備註';$('noteTip').hidden=k!=='act';
   $('timeLbl').textContent=k==='pump'?'開始時間':'時間';$('endWrap').hidden=$('durOut').hidden=$('endNow').hidden=k!=='pump';updDur();
   for(const b of document.querySelectorAll('[data-kind]'))b.setAttribute('aria-pressed',b.dataset.kind===k)}
 
@@ -425,7 +426,7 @@ function renderList(){
       `</div><div class="acts">${readOnly?'':`<button data-ed="${esc(l.id)}">修改</button><button data-del="${esc(l.id)}">刪除</button>`}</div></div>`;
       continue}
     const tt=l.temp>0?`<span class="ml2 tmp">體溫 ${esc(fmtT(l.temp))} °C</span>`:'';
-    html+=`<div class="ent"><div class="t">${esc(l.time)}</div><div><div class="a">${l.action?esc(l.action)+(tt?' · ':''):''}${tt}</div>`+
+    html+=`<div class="ent"><div class="t">${esc(l.time)}</div><div><div class="a">${l.action?esc(l.action)+(tt?' · ':''):tt?'':'註記'}${tt}</div>`+
       (l.reactions?.length?`<div class="r">${l.reactions.map(r=>`<span class="tag">${esc(r)}</span>`).join('')}</div>`:'')+
       (l.note?`<div class="n">${esc(l.note)}</div>`:'')+
       `</div><div class="acts">${readOnly?'':`<button data-ed="${esc(l.id)}">修改</button><button data-del="${esc(l.id)}">刪除</button>`}</div></div>`;
@@ -588,7 +589,7 @@ document.addEventListener('click',async ev=>{
     $('editbar').hidden=false;$('save').textContent='更新紀錄';renderOpts();
     goView('main');return}
   const d1=ev.target.closest('[data-del]');
-  if(d1){const l=logs.find(x=>x.id===d1.dataset.del);if(l&&await ask(`刪除 ${l.date} ${l.time}「${l.kind==='pump'?'擠母奶':l.kind==='feed'?'喝奶':l.action||'體溫 '+fmtT(l.temp)+'°C'}」這筆紀錄？`)){await delLog(l.id);toast('已刪除')}}
+  if(d1){const l=logs.find(x=>x.id===d1.dataset.del);if(l&&await ask(`刪除 ${l.date} ${l.time}「${l.kind==='pump'?'擠母奶':l.kind==='feed'?'喝奶':l.action||(l.temp>0?'體溫 '+fmtT(l.temp)+'°C':'註記：'+(l.note.length>20?l.note.slice(0,20)+'…':l.note))}」這筆紀錄？`)){await delLog(l.id);toast('已刪除')}}
 });
 function pickAmt(o,off){for(const x of opts.amounts)selR.delete(x);if(!off)selR.add(o)}
 function addOpt(k,sInp){
@@ -651,7 +652,8 @@ $('form').addEventListener('submit',async e=>{
   }else{
     const tv=$('temp').value.trim(),t=tv===''?null:parseFloat(tv);
     if(t!=null&&!(t>=30&&t<=45)){toast('請填 30–45 度之間的體溫');return}
-    if(!selA&&t==null){toast('請選一個動作或填體溫');return}
+    if(!selA&&t==null&&!base.note){toast('請選一個動作、填體溫或寫註記');return}
+    if(!selA&&t==null&&selR.size){toast('選了份量，請再選一個動作');return}
     rec={...base,kind:'act',action:selA,temp:t==null?null:Math.round(t*10)/10,reactions:[...selR]};
   }
   if(!rec.date||!rec.time){toast('請填日期和時間');return}
@@ -667,7 +669,7 @@ $('copy').addEventListener('click',async()=>{
   const H=['日期','時間','結束','類型','動作／奶','份量／硬塊','ml','左ml','右ml','分鐘','體溫','備註'];
   const row=l=>l.kind==='pump'?[l.date,l.time,l.end,'擠母奶','',(l.lumpL||l.lumpR)?[l.lumpL&&'左:'+l.lumpL,l.lumpR&&'右:'+l.lumpR].filter(Boolean).join(' '):l.lump,(l.left||0)+(l.right||0),l.left,l.right,durMin(l.time,l.end)??'','',l.note]
     :l.kind==='feed'?[l.date,l.time,'','喝奶',l.milk,'',l.ml,'','',l.mins??'','',l.note]
-    :[l.date,l.time,'','動作',l.action,(l.reactions||[]).join('、'),'','','','',l.temp>0?fmtT(l.temp):'',l.note];
+    :[l.date,l.time,'','動作',l.action||(l.temp>0?'':'註記'),(l.reactions||[]).join('、'),'','','','',l.temp>0?fmtT(l.temp):'',l.note];
   const txt=[H.join('\t'),...rows.map(l=>row(l).map(q).join('\t'))].join('\n');
   try{await navigator.clipboard.writeText(txt);toast(`已複製 ${rows.length} 筆，可貼到試算表`)}catch(e){toast('無法複製')}
 });
