@@ -196,8 +196,9 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
   <div class="sec"><h2>奶量</h2></div>
   <div class="ml"><button type="button" class="pm" data-ml="-10" aria-label="減 10 ml">−</button><input type="number" id="ml" inputmode="numeric" min="0" max="999" placeholder="0" aria-label="奶量 ml"><span class="u">ml</span><button type="button" class="pm" data-ml="10" aria-label="加 10 ml">+</button></div>
   <div class="presets" id="feedMlBox"></div>
-  <div class="sec"><h2>餵食時間</h2></div>
-  <div class="ml"><button type="button" class="pm" data-min="-5" aria-label="減 5 分鐘">−</button><input type="number" id="mins" inputmode="numeric" min="0" max="180" step="5" value="15" aria-label="餵食時間（分鐘）"><span class="u">分鐘</span><button type="button" class="pm" data-min="5" aria-label="加 5 分鐘">+</button></div>
+  <div class="sec"><h2>餵食時間 <span class="status">分鐘，選填</span></h2></div>
+  <div class="chips" id="feedMins"></div>
+  <div class="add" data-for="feedMins" hidden><input type="number" id="newMins" inputmode="numeric" min="1" max="180" placeholder="新增分鐘數，例如：25" aria-label="新增餵食時間（分鐘）"><button type="button" class="btn" data-add="feedMins">加入</button></div>
   </div>
 
   <div id="actBox">
@@ -259,10 +260,10 @@ const WD='日一二三四五六';
 const dayLabel=s=>{const [y,m,d]=s.split('-').map(Number);const w=new Date(y,m-1,d).getDay();const t=today();return (s===t?'今天 · ':'')+m+'月'+d+'日（'+WD[w]+'）'};
 
 const DEF={actions:['便便','尿尿','翻身','抬頭','抓握','踢腿','揉眼睛','打哈欠','伸懶腰','微笑'],amounts:['微量','一般','炸裂'],milks:['母奶','能恩'],lumps:['無硬塊','輕微硬塊','明顯硬塊','脹痛'],
-  feedMl:['60','80','90','120','150','180'],pumpMl:['60','100','150']};
-const KINDS={actions:'動作',amounts:'份量',milks:'奶的種類',feedMl:'喝奶量快速選擇（ml）',pumpMl:'擠奶量快速選擇（ml）',lumps:'硬塊感覺'};
-const NUMK=new Set(['feedMl','pumpMl']);
-const GROUPS={act:['actions','amounts'],feed:['milks','feedMl'],pump:['pumpMl','lumps']};
+  feedMl:['60','80','90','120','150','180'],pumpMl:['60','100','150'],feedMins:['5','10','15','20','30']};
+const KINDS={actions:'動作',amounts:'份量',milks:'奶的種類',feedMl:'喝奶量快速選擇（ml）',pumpMl:'擠奶量快速選擇（ml）',feedMins:'餵食時間（分鐘）',lumps:'硬塊感覺'};
+const NUMK=new Set(['feedMl','pumpMl','feedMins']);
+const GROUPS={act:['actions','amounts'],feed:['milks','feedMl','feedMins'],pump:['pumpMl','lumps']};
 let optTab='act';
 const DEF_OFF={actions:['翻身','抬頭','抓握','踢腿','揉眼睛','打哈欠','伸懶腰','微笑'],feedMl:['60','90','120','150','180'],pumpMl:['60']};
 const defOpts=()=>{const r={off:{}};for(const k in KINDS){r[k]=[...DEF[k]];r.off[k]=[...(DEF_OFF[k]||[])]}return r};
@@ -275,6 +276,7 @@ document.getElementById('moreGo').onclick=loadAll;
 // reactions：現在存「份量」（單選）；舊紀錄裡可能還是以前的反應，照樣保留顯示
 let logs=[];        // {id,kind:'act'|'feed'|'pump',date,time,action,reactions,milk,ml,mins,end,left,right,lump,note,at}
 let lumpSide='R';
+let selT='15';   // 餵食時間（分鐘），空字串＝不記
 let logTab='list',statN=7,statSel=today(),statOpen=false;
 let kind='act',selA='',selR=new Set(),selM='',selL={L:'',R:''},editId=null;
 const normKind=k=>k==='feed'||k==='pump'?k:'act';
@@ -320,6 +322,8 @@ function renderLumps(){
 function renderChips(kind){
   if(kind==='lumps'){renderLumps();return}
   const box=$(kind);if(!box){renderPresets();return}
+  if(kind==='feedMins'){const v=opts.feedMins.filter(o=>isOn(kind,o));if(selT&&!v.includes(selT)){if(editId)v.push(selT);else selT=''}
+    box.innerHTML=numSort(v).map(o=>`<button type="button" class="chip" data-tm="${esc(o)}" aria-pressed="${selT===o}">${esc(o)}</button>`).join('')+`<button type="button" class="chip addchip" data-open="${kind}">＋ 新增</button>`;return}
   box.innerHTML=opts[kind].map((o,i)=>{
     const on=kind==='actions'?selA===o:kind==='milks'?selM===o:kind==='lumps'?selL===o:selR.has(o);
     if(!on&&!isOn(kind,o))return '';
@@ -332,8 +336,8 @@ function renderSettings(){
   $('optSecs').innerHTML=GROUPS[optTab].map(k=>{const name=KINDS[k],num=NUMK.has(k);
     const n=opts[k].filter(o=>isOn(k,o)).length;
     return `<div class="sec"><h2>${name} <span class="status">已勾 ${n} / ${opts[k].length}</span></h2></div>
-    <ul class="optlist">${opts[k].map((o,i)=>`<li><label><input type="checkbox" data-ck="${k}" data-i="${i}" ${isOn(k,o)?'checked':''}>${esc(o)}${num?' ml':''}</label><button type="button" class="del" data-rm="${k}" data-i="${i}">刪除</button></li>`).join('')||'<li><span class="hint">還沒有選項</span></li>'}</ul>
-    <div class="add"><input type="${num?'number':'text'}" ${num?'inputmode="numeric" min="1" max="999"':''} id="sAdd-${k}" placeholder="${num?'新增 ml，例如：120':'新增'+name}" maxlength="20"><button type="button" class="btn" data-sadd="${k}">新增</button></div>`}).join('');
+    <ul class="optlist">${opts[k].map((o,i)=>`<li><label><input type="checkbox" data-ck="${k}" data-i="${i}" ${isOn(k,o)?'checked':''}>${esc(o)}${num?(k==='feedMins'?' 分鐘':' ml'):''}</label><button type="button" class="del" data-rm="${k}" data-i="${i}">刪除</button></li>`).join('')||'<li><span class="hint">還沒有選項</span></li>'}</ul>
+    <div class="add"><input type="${num?'number':'text'}" ${num?'inputmode="numeric" min="1" max="999"':''} id="sAdd-${k}" placeholder="${num?(k==='feedMins'?'新增分鐘數，例如：25':'新增 ml，例如：120'):'新增'+name}" maxlength="20"><button type="button" class="btn" data-sadd="${k}">新增</button></div>`}).join('');
 }
 function route(force){const v=force||({'#options':'options','#records':'records'}[location.hash]||'main');
   $('viewOpts').hidden=v!=='options';$('viewLog').hidden=v!=='records';$('viewMain').hidden=v!=='main';
@@ -383,13 +387,13 @@ function renderList(){
   }
   $('list').innerHTML=html;
 }
-const renderOpts=()=>{for(const k of ['actions','amounts','milks','lumps'])renderChips(k);renderPresets()};
+const renderOpts=()=>{for(const k of ['actions','amounts','milks','lumps','feedMins'])renderChips(k);renderPresets()};
 const renderAll=()=>{renderOpts();renderFilter();renderList()};
 
 function resetForm(){
   editId=null;selA='';selR=new Set();selL={L:'',R:''};
   if(!opts.milks.includes(selM))selM=opts.milks[0]||'';
-  $('date').value=openDate;$('time').value=openTime;$('note').value='';$('ml').value='';$('mins').value=15;$('temp').value='';updTemp();
+  $('date').value=openDate;$('time').value=openTime;$('note').value='';$('ml').value='';selT='15';$('temp').value='';updTemp();
   $('endT').value='';$('mlL').value='';$('mlR').value='';updTot();updDur();
   for(const r of document.querySelectorAll('.add[data-for]'))r.hidden=true;
   $('editbar').hidden=true;$('save').textContent='儲存紀錄';renderOpts();
@@ -479,7 +483,7 @@ setInterval(()=>{if(!$('viewLog').hidden)renderCmp();const e=$('sinceFeed');if(e
 
 // ---------- storage ops ----------
 async function saveOpts(){
-  if(mode==='db'){try{await db.doc('config/options').set({actions:opts.actions,amounts:opts.amounts,milks:opts.milks,lumps:opts.lumps,feedMl:opts.feedMl,pumpMl:opts.pumpMl,off:opts.off})}catch(e){fail(e)}}
+  if(mode==='db'){try{await db.doc('config/options').set({actions:opts.actions,amounts:opts.amounts,milks:opts.milks,lumps:opts.lumps,feedMl:opts.feedMl,pumpMl:opts.pumpMl,feedMins:opts.feedMins,off:opts.off})}catch(e){fail(e)}}
   else lsSave();
 }
 async function saveLog(rec){
@@ -502,7 +506,8 @@ function fail(e){
 // ---------- events ----------
 document.addEventListener('click',async ev=>{
   const c=ev.target.closest('.chip');
-  if(c){if(c.dataset.set){$('ml').value=c.dataset.set;return}
+  if(c){if(c.dataset.tm){selT=selT===c.dataset.tm?'':c.dataset.tm;renderChips('feedMins');return}
+    if(c.dataset.set){$('ml').value=c.dataset.set;return}
     if(c.dataset.ps){$('ml'+c.dataset.ps).value=c.dataset.v;updTot();return}
     if(c.dataset.open){const row=document.querySelector(`.add[data-for="${c.dataset.open}"]`);
       if(c.dataset.oside){const same=lumpSide===c.dataset.oside;lumpSide=c.dataset.oside;$('lumps'+lumpSide).parentNode.after(row);row.hidden=same&&!row.hidden?true:false}else row.hidden=!row.hidden;if(!row.hidden)row.querySelector('input').focus();return}
@@ -514,10 +519,8 @@ document.addEventListener('click',async ev=>{
   const kb=ev.target.closest('[data-kind]');
   if(kb){setKind(kb.dataset.kind);return}
   const pm=ev.target.closest('[data-ml]');
-  const pn=ev.target.closest('[data-min]');
   const tp=ev.target.closest('[data-tmp]');
   if(tp){const v=parseFloat($('temp').value);$('temp').value=Number.isFinite(v)?fmtT(Math.max(30,Math.min(45,v+(+tp.dataset.tmp)/10))):TEMP0;updTemp();return}
-  if(pn){$('mins').value=Math.max(0,Math.min(180,(+$('mins').value||0)+(+pn.dataset.min)));return}
   if(pm){$('ml').value=Math.max(0,Math.min(999,(+$('ml').value||0)+(+pm.dataset.ml)));return}
   const rm=ev.target.closest('[data-rm]');
   if(rm){const k=rm.dataset.rm,o=opts[k][+rm.dataset.i];
@@ -534,7 +537,7 @@ document.addEventListener('click',async ev=>{
     if(l.kind==='pump'){$('endT').value=l.end||'';setKind('pump');$('mlL').value=l.left||'';$('mlR').value=l.right||'';updTot();
       selL={L:l.lumpL||(l.lumpR?'':l.lump)||'',R:l.lumpR||''};
       for(const v of [selL.L,selL.R])if(v&&!opts.lumps.includes(v))opts.lumps.push(v)}
-    else if(l.kind==='feed'){setKind('feed');selM=l.milk;$('ml').value=l.ml||'';$('mins').value=l.mins??'';if(l.milk&&!opts.milks.includes(l.milk))opts.milks.push(l.milk)}
+    else if(l.kind==='feed'){setKind('feed');selM=l.milk;$('ml').value=l.ml||'';selT=l.mins!=null?String(l.mins):'';if(l.milk&&!opts.milks.includes(l.milk))opts.milks.push(l.milk)}
     else{setKind('act');selA=l.action||'';selR=new Set(l.reactions||[]);$('temp').value=l.temp>0?fmtT(l.temp):'';updTemp();
     if(l.action&&!opts.actions.includes(l.action))opts.actions.push(l.action)}
     $('editbar').hidden=false;$('save').textContent='更新紀錄';renderOpts();
@@ -545,13 +548,13 @@ document.addEventListener('click',async ev=>{
 function pickAmt(o,off){for(const x of opts.amounts)selR.delete(x);if(!off)selR.add(o)}
 function addOpt(k,sInp){
   const fromSettings=!!sInp;
-  const inp=sInp||$({actions:'newAction',amounts:'newAmount',milks:'newMilk',lumps:'newLump'}[k]);let v=inp.value.trim();
+  const inp=sInp||$({actions:'newAction',amounts:'newAmount',milks:'newMilk',lumps:'newLump',feedMins:'newMins'}[k]);let v=inp.value.trim();
   if(!v)return;
-  if(NUMK.has(k)){const n=Math.round(+v);if(!(n>0&&n<1000)){toast('請輸入 1–999 的數字');return}v=String(n)}
+  if(NUMK.has(k)){const n=Math.round(+v),mx=k==='feedMins'?180:999;if(!(n>0&&n<=mx)){toast(`請輸入 1–${mx} 的數字`);return}v=String(n)}
   if(!opts[k].includes(v)){opts[k].push(v);if(NUMK.has(k))opts[k]=numSort(opts[k])}
   opts.off[k]=opts.off[k].filter(x=>x!==v);   // 新增的選項自動勾選
   saveOpts();
-  if(!fromSettings){if(k==='actions')selA=v;else if(k==='milks')selM=v;else if(k==='lumps')selL[lumpSide]=v;else pickAmt(v)}
+  if(!fromSettings){if(k==='actions')selA=v;else if(k==='milks')selM=v;else if(k==='lumps')selL[lumpSide]=v;else if(k==='feedMins')selT=v;else pickAmt(v)}
   inp.value='';renderChips(k);renderFilter();
   if(!fromSettings){const row=document.querySelector(`.add[data-for="${k}"]`);if(row)row.hidden=true}
   if(fromSettings){renderSettings();const n=$('sAdd-'+k);if(n)n.focus()}
@@ -563,7 +566,7 @@ $('tempClear').onclick=()=>{$('temp').value='';updTemp()};
 $('endNow').onclick=()=>{$('endT').value=nowT();updDur()};
 for(const id of ['time','endT'])$(id).addEventListener('input',updDur);
 for(const id of ['date','time','endT'])$(id).addEventListener('click',e=>{try{e.target.showPicker()}catch(_){}});
-for(const [id,k] of [['newAction','actions'],['newAmount','amounts'],['newMilk','milks'],['newLump','lumps']])
+for(const [id,k] of [['newAction','actions'],['newAmount','amounts'],['newMilk','milks'],['newLump','lumps'],['newMins','feedMins']])
   $(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addOpt(k)}});
 document.addEventListener('change',e=>{
   const c=e.target.closest('[data-ck]');if(!c)return;
@@ -594,7 +597,7 @@ $('form').addEventListener('submit',async e=>{
     const ml=Math.round(+$('ml').value);
     if(!selM){toast('請選奶的種類');return}
     if(!(ml>0)){toast('請填奶量 ml');return}
-    const mv=$('mins').value.trim(),mins=mv===''?null:Math.max(0,Math.round(+mv));
+    const mins=selT===''?null:+selT;
     rec={...base,kind:'feed',milk:selM,ml,mins};
   }else{
     const tv=$('temp').value.trim(),t=tv===''?null:parseFloat(tv);
