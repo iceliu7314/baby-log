@@ -133,6 +133,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .dlg .b{display:flex;gap:8px;justify-content:flex-end}
 .stat h2{font-size:18px;margin:26px 0 8px}
 .stat h2 .status{font-weight:500}
+.dayt{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:16px 0 4px}.stat .dayt h2{margin:0}.dayp{display:flex;gap:8px;margin-bottom:8px}.dayp input{flex:1;min-width:0;text-align:center}.dayp .btn{flex:none;width:52px;min-height:46px;padding:0;font-size:24px;line-height:1}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .tile{background:var(--soft);border-radius:16px;padding:12px 14px}
 .tile .k{font-size:14px;color:var(--mute)}
@@ -263,8 +264,8 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 <p class="sub"><button type="button" class="link" id="copy" style="padding:0">複製成表格</button></p>
 <div class="bbar" role="group" aria-label="選擇寶寶" hidden></div>
 <section class="cmp" id="cmp" hidden></section>
-<div class="seg" role="group" aria-label="紀錄檢視"><button type="button" data-ltab="list" aria-pressed="true">列表</button><button type="button" data-ltab="stats" aria-pressed="false">分析</button></div>
-<section class="stat" id="stats" hidden></section>
+<div class="seg" role="group" aria-label="紀錄檢視"><button type="button" data-ltab="stats" aria-pressed="true">分析</button><button type="button" data-ltab="list" aria-pressed="false">列表</button></div>
+<section class="stat" id="stats" hidden><div id="dayHd"><div class="dayt"><h2 id="dayName">今天</h2><button type="button" class="link" id="dayNow" hidden>回到今天</button></div><div class="dayp"><button type="button" class="btn ghost" id="dayPrev" aria-label="前一天">‹</button><input type="date" id="dayPick" aria-label="選擇要看的日期"><button type="button" class="btn ghost" id="dayNext" aria-label="後一天">›</button></div></div><div id="statsBody"></div></section>
 <section class="log" id="logSec" style="padding-top:8px">
   <div class="tools">
     <select id="fAction" aria-label="篩選類型或動作"><option value="">全部紀錄</option></select>
@@ -322,7 +323,7 @@ let baby={},carers=[],synced=false,mine={};      // mine：我照顧的寶寶 {�
 const babyList=()=>Object.entries(mine).sort((a,b)=>a[1].localeCompare(b[1],'zh-TW')||(a[0]<b[0]?-1:1));   // 順序固定，才不會按錯
 const manyBabies=()=>Object.keys(mine).length>1;
 const saveTxt=()=>manyBabies()&&baby.name?`儲存「${baby.name}」的紀錄`:'儲存紀錄';
-let logTab='list',statN=7,statSel=today(),statOpen=false;
+let logTab='stats',statDay='',statN=7,statSel=today(),statOpen=false;
 let kind='feed',selA='',selR=new Set(),selM='',selL={L:'',R:''},editId=null;
 const normKind=k=>k==='feed'||k==='pump'?k:'act';
 const TEMP0='36.6';
@@ -488,10 +489,10 @@ function chartHtml(id,title,days,vals,unit,extra){
     <div class="plot" role="img" aria-label="${esc(title)}，每日數字請看下方表格"><span class="mx">${mx} ${unit}</span>${days.map((d,j)=>`<span class="c${d===t?' now':''}${j===i?' sel':''}" data-day="${d}"><i style="height:${vals[j]/mx*100}%"></i></span>`).join('')}</div>${xs}</div>`;
 }
 // 今天每次喝奶的時間點，右邊是和前一次的間隔（第一次會和前一天最後一次比）
-function feedTimes(tf){
+function feedTimes(tf,name){
   const a=tf.filter(l=>l.time).sort((x,y)=>x.time.localeCompare(y.time));if(!a.length)return '';
   const all=logs.filter(l=>l.kind==='feed'&&l.date&&l.time).map(stamp);
-  return `<div class="chart"><div class="rd"><span>今天喝奶時間</span><span>和前一次的間隔</span></div><div class="ft">${a.map(l=>{const t=stamp(l),p=Math.max(...all.filter(x=>x<t)),g=(t-p)/60000;
+  return `<div class="chart"><div class="rd"><span>${name}喝奶時間</span><span>和前一次的間隔</span></div><div class="ft">${a.map(l=>{const t=stamp(l),p=Math.max(...all.filter(x=>x<t)),g=(t-p)/60000;
     return `<b>${t12(...l.time.split(':').map(Number))}</b><span>${l.milk?esc(l.milk)+' ':''}${esc(l.ml||0)} ml</span><small>${g<=720?fmtDur(g):''}</small>`}).join('')}</div></div>`;
 }
 // 每天奶量的曲線圖：每一點都標數字；沒有紀錄的日子留空不連線；今天還沒過完所以用虛線。天數多時可以左右滑
@@ -511,7 +512,9 @@ function curveHtml(title,days,vals,cnt,unit){
 }
 let curveAt=null;   // 曲線圖捲到哪裡；換天數時回到最右邊（今天）
 function renderStats(){
-  const box=$('stats'),t=today();
+  const box=$('statsBody'),t=today();if(statDay>=t)statDay='';
+  const D=statDay||t,yd=dayStr(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()-1)),[Y,M,A]=D.split('-').map(Number),wk='日一二三四五六'[new Date(Y,M-1,A).getDay()];
+  $('dayHd').hidden=!logs.length;$('dayName').textContent=D===t?'今天':`${D===yd?'昨天 · ':''}${M}月${A}日（${wk}）`;$('dayNow').hidden=D===t;$('dayNext').disabled=D===t;$('dayPick').max=t;if($('dayPick').value!==D)$('dayPick').value=D;
   if(!logs.length){box.innerHTML='<p class="empty">還沒有紀錄可以分析。</p>';return}
   const n0=new Date(),days=[];for(let i=statN-1;i>=0;i--)days.push(dayStr(new Date(n0.getFullYear(),n0.getMonth(),n0.getDate()-i)));
   if(!days.includes(statSel))statSel=t;
@@ -521,9 +524,9 @@ function renderStats(){
   // 平均只算「有紀錄的完整日子」，今天還沒過完所以不算
   const full=days.filter(d=>d!==t&&inR.some(l=>l.date===d)),nd=full.length,past=inR.filter(l=>l.date!==t);
   const avg=v=>nd?num1(v/nd):'—';
-  const td=by(t),tf=feedsOf(td),pf=feedsOf(past);
+  const td=logs.filter(l=>l.date===D),tf=feedsOf(td),lt=tf.map(l=>l.time||'').sort().pop(),pf=feedsOf(past);
   const tile=(k,v,u,d,id)=>`<div class="tile"><div class="k">${k}</div><div class="v"${id?` id="${id}"`:''}>${v}${u?`<small>${u}</small>`:''}</div>${d?`<div class="d">${d}</div>`:''}</div>`;
-  let h=`<h2>今天</h2><div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${tile('上次喝奶',lastTxt(),'',`<span id="sinceFeed">${sinceTxt()}</span>`,'lastFeedAt')}${tile('便便',act(td,'便便').length,'次')}${tile('尿尿',act(td,'尿尿').length,'次')}</div>${feedTimes(tf)}
+  let h=`${D!==t&&!td.length?'<p class="hint">這天沒有紀錄。</p>':''}<div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${D===t?tile('上次喝奶',lastTxt(),'',`<span id="sinceFeed">${sinceTxt()}</span>`,'lastFeedAt'):tile('最後一次喝奶',lt?t12(...lt.split(':').map(Number)):'—')}${tile('便便',act(td,'便便').length,'次')}${tile('尿尿',act(td,'尿尿').length,'次')}</div>${feedTimes(tf,D===t?'今天':D===yd?'昨天':md(D)+' ')}
   <h2>最近幾天</h2><div class="seg" role="group" aria-label="分析天數">${[7,14,30].map(n=>`<button type="button" data-sn="${n}" aria-pressed="${n===statN}">${n} 天</button>`).join('')}</div>
   <p class="hint">${nd?`平均以有紀錄的 ${nd} 天計算，不含今天。`:'明天起會開始計算每日平均。'}點圖上的日子可以看那天的數字。</p>`;
   const fs=feedsOf(inR);
@@ -562,9 +565,13 @@ $('stats').addEventListener('click',e=>{
   const b=e.target.closest('[data-sn]');if(b){statN=+b.dataset.sn;curveAt=null;renderStats();return}
   const c=e.target.closest('[data-day]');if(c){statSel=c.dataset.day;renderStats()}});
 let rsW=innerWidth;addEventListener('resize',()=>{if(innerWidth!==rsW){rsW=innerWidth;if(!$('viewLog').hidden&&logTab==='stats'){curveAt=null;renderStats()}}});
-for(const b of document.querySelectorAll('[data-ltab]'))b.onclick=()=>{logTab=b.dataset.ltab;
-  for(const x of document.querySelectorAll('[data-ltab]'))x.setAttribute('aria-pressed',x===b);
-  $('stats').hidden=logTab!=='stats';$('logSec').hidden=logTab!=='list';renderList()};
+function setLogTab(k){logTab=k;for(const x of document.querySelectorAll('[data-ltab]'))x.setAttribute('aria-pressed',x.dataset.ltab===k);
+  $('stats').hidden=k!=='stats';$('logSec').hidden=k!=='list'}
+for(const b of document.querySelectorAll('[data-ltab]'))b.onclick=()=>{setLogTab(b.dataset.ltab);renderList()};
+setLogTab('stats');
+const moveDay=n=>{const [y,m,d]=(statDay||today()).split('-').map(Number);statDay=dayStr(new Date(y,m-1,d+n));renderStats()};
+$('dayPrev').onclick=()=>moveDay(-1);$('dayNext').onclick=()=>moveDay(1);$('dayNow').onclick=()=>{statDay='';renderStats()};
+$('dayPick').onchange=()=>{statDay=$('dayPick').value;renderStats()};
 setInterval(()=>{if(!$('viewLog').hidden)renderCmp();const e=$('sinceFeed');if(e&&logTab==='stats'){e.textContent=sinceTxt();$('lastFeedAt').innerHTML=lastTxt()}},30000);
 
 // ---------- storage ops ----------
@@ -667,7 +674,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.id&&t.id.startsWith('sAdd-')){e.preventDefault();addOpt(t.id.slice(5),t)}});
 const goView=v=>{try{history.replaceState(null,'',v==='main'?location.pathname+location.search:'#'+v)}catch(e){}route(v)};
 $('toOpts').onclick=()=>{optTab=GROUPS[kind]?kind:'act';goView('options')};
-$('toLog').onclick=()=>goView('records');
+$('toLog').onclick=()=>{statDay='';setLogTab('stats');goView('records')};
 $('backMain').onclick=()=>goView('main');
 $('backFromLog').onclick=()=>goView('main');
 addEventListener('hashchange',()=>route());
