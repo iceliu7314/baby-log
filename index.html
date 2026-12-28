@@ -138,6 +138,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .tile .k{font-size:14px;color:var(--mute)}
 .tile .v{font-size:24px;font-weight:700;line-height:1.3}
 .tile .v small{font-size:14px;font-weight:500;color:var(--mute);margin-left:3px}
+.tile .v small{display:inline-block;white-space:nowrap}.tile .v small.ap{margin:0 4px 0 0}
 .tile .d{font-size:13px;color:var(--mute)}
 .chart{background:var(--soft);border-radius:16px;padding:12px 14px 10px;margin-top:8px}
 .chart .rd{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
@@ -458,9 +459,10 @@ const num1=v=>String(Math.round(v*10)/10);
 const md=s=>+s.slice(5,7)+'/'+ +s.slice(8,10);
 const niceMax=v=>{if(v<=4)return Math.max(1,Math.ceil(v));const p=10**Math.floor(Math.log10(v));for(const k of [1,1.5,2,3,4,5,6,8,10])if(k*p>=v&&Number.isInteger(k*p))return k*p;return 10*p};
 const lastFeed=()=>{const now=Date.now();let b=null;for(const l of logs)if(l.kind==='feed'&&l.date&&l.time){const t=stamp(l);if(t<=now&&(b==null||t>b))b=t}return b};
-const sinceTxt=()=>{const t=lastFeed();return t==null?'還沒有紀錄':'距離現在 '+fmtDur((Date.now()-t)/60000)};
+const sinceTxt=()=>{const t=lastFeed();if(t==null)return '還沒有紀錄';const m=Math.floor((Date.now()-t)/60000);return '時長 '+pad(Math.floor(m/60))+':'+pad(m%60)};
 const lastTxt=()=>{const t=lastFeed();if(t==null)return '—';const x=new Date(t),d=dayStr(x),n=new Date();
-  return pad(x.getHours())+':'+pad(x.getMinutes())+(d===today()?'':`<small>${d===dayStr(new Date(n.getFullYear(),n.getMonth(),n.getDate()-1))?'昨天':md(d)}</small>`)};
+  const h=x.getHours();
+  return `<small class="ap">${h<12?'上午':'下午'}</small>${h%12||12}:${pad(x.getMinutes())}`+(d===today()?'':`<small>${d===dayStr(new Date(n.getFullYear(),n.getMonth(),n.getDate()-1))?'昨天':md(d)}</small>`)};
 // 今天和前兩天的喝奶量：用「同一時間為止」比才公平，整天總量另外標
 function renderCmp(){
   const n=new Date(),now=nowT(),box=$('cmp');
