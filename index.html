@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>寶寶日常紀錄</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="寶寶紀錄">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1b1513">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -244,6 +250,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 <p class="sub">有勾的選項才會出現在紀錄表單上。取消勾選或刪除，不會影響已經存好的紀錄。</p>
 <div class="seg" role="group" aria-label="設定分類"><button type="button" data-otab="act" aria-pressed="true">動作</button><button type="button" data-otab="feed" aria-pressed="false">喝奶</button><button type="button" data-otab="pump" aria-pressed="false">擠母奶</button><button type="button" data-otab="members" aria-pressed="false" id="otabMem" hidden>成員</button></div>
 <div id="optSecs"></div>
+<div class="card" id="instBox" hidden style="margin-top:28px"><b>裝成 App</b><p class="hint" id="instTxt" style="margin:4px 0 0"></p><button type="button" class="btn" id="instGo" hidden style="margin-top:12px;width:100%">安裝到手機</button></div>
 </div>
 </main>
 <div class="toast" id="toast"></div>
@@ -655,6 +662,21 @@ $('status').textContent='連線中…';
     else $('status').textContent='無法讀取資料。'},allLogs?'':SINCE)};
   subLogs();
 })();
+
+// ---------- 裝成 App（只在自己的網址上）----------
+if(!window.claude&&'serviceWorker' in navigator&&window.isSecureContext&&location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e));
+  const alone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(!alone){let ev=null;
+    $('instTxt').textContent=ios?'用 Safari 打開這個網頁，按「分享」→「加入主畫面」。第一次從主畫面打開時，要再登入一次。'
+      :'用 Chrome 打開這個網頁，按右上角選單 →「加到主畫面」或「安裝應用程式」。';
+    $('instBox').hidden=false;
+    addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;$('instGo').hidden=false;$('instTxt').textContent='會多一個圖示，點開就是全螢幕，沒網路也能打開。'});
+    $('instGo').onclick=async()=>{if(!ev)return;ev.prompt();await ev.userChoice.catch(()=>{});ev=null;$('instGo').hidden=true};
+    addEventListener('appinstalled',()=>{$('instBox').hidden=true;toast('已安裝')});
+  }
+}
 
 // ---------- Firebase（GitHub 版的雲端同步）----------
 const OWNER='iceliu7314@gmail.com';
