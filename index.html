@@ -720,10 +720,12 @@ function renderMembers(){
   +`<div class="sec" style="margin-top:28px"><h2>我照顧的寶寶</h2></div><ul class="optlist">${babyList().map(([id,n])=>`<li><label>${esc(n||'寶寶')}${id===db.bid?'<span class="status">目前</span>':''}</label>${id===db.bid?'':`<button type="button" class="del" data-baby="${esc(id)}">切換</button>`}</li>`).join('')}</ul>
   <div class="two"><button type="button" class="btn" id="nbOpen">新增寶寶</button><button type="button" class="btn ghost" id="jcOpen">用代碼加入</button></div>`
   +(addMode==='new'?`<div class="add"><input type="text" id="nbName" maxlength="20" placeholder="寶寶名字" aria-label="新寶寶的名字"><button type="button" class="btn" id="nbGo">建立</button></div><p class="hint">會有自己的紀錄和代碼，跟目前的寶寶分開。</p>`
-   :addMode==='join'?`<div class="add"><input type="text" id="jcCode" maxlength="12" placeholder="邀請代碼" aria-label="邀請代碼" autocapitalize="characters" spellcheck="false"><button type="button" class="btn" id="jcGo">加入</button></div>`:'');
+   :addMode==='join'?`<div class="add"><input type="text" id="jcCode" maxlength="12" placeholder="邀請代碼" aria-label="邀請代碼" autocapitalize="characters" spellcheck="false"><button type="button" class="btn" id="jcGo">加入</button></div>`:'')
+  +(own?`<button type="button" class="link" id="delOpen" style="margin-top:24px">刪除「${esc(baby.name||'寶寶')}」</button>`:'')
+  +(own&&addMode==='del'?`<div class="card"><b>永久刪除「${esc(baby.name)}」</b><p class="hint">所有紀錄、選項和代碼都會刪掉，${carers.length>1?`其他 ${carers.length-1} 位照顧人也會看不到，`:''}<b>無法復原</b>。想留備份，請先到紀錄頁按「載入全部」，再按「複製成表格」。</p><div class="add"><input type="text" id="delName" maxlength="20" placeholder="輸入寶寶名字確認" aria-label="輸入寶寶名字確認刪除" autocomplete="off"><button type="button" class="btn" id="delGo" style="background:var(--acc);color:var(--accInk)">永久刪除</button></div></div>`:'');
 }
 let addMode='';
-const memBusy=()=>['bName','nbName','jcCode'].includes(document.activeElement?.id)||!!($('nbName')?.value||$('jcCode')?.value);
+const memBusy=()=>['bName','nbName','jcCode','delName'].includes(document.activeElement?.id)||!!($('nbName')?.value||$('jcCode')?.value||$('delName')?.value);
 function drawBabies(){
   for(const b of document.querySelectorAll('.bbar')){b.hidden=!manyBabies();
     b.innerHTML=babyList().map(([id,n])=>`<button type="button" class="chip" data-baby="${esc(id)}" aria-pressed="${id===db.bid}">${esc(n||'寶寶')}</button>`).join('')}
@@ -732,13 +734,16 @@ function drawBabies(){
 const drawMembers=()=>{if(optTab==='members'&&!$('viewOpts').hidden&&!memBusy())renderMembers()};
 document.addEventListener('click',async ev=>{
   const id=ev.target.id,rm=ev.target.closest('[data-mrm]'),sw=ev.target.closest('[data-baby]');
-  if(!db||!db.fb||(!rm&&!sw&&!['bRen','bSave','cNew','cShare','cLeave','nbOpen','nbGo','jcOpen','jcGo'].includes(id)))return;
-  const go=id==='nbGo'||id==='jcGo'?ev.target:null;
+  if(!db||!db.fb||(!rm&&!sw&&!['bRen','bSave','cNew','cShare','cLeave','nbOpen','nbGo','jcOpen','jcGo','delOpen','delGo'].includes(id)))return;
+  const go=['nbGo','jcGo','delGo'].includes(id)?ev.target:null;
   try{
     if(sw){const to=sw.dataset.baby;if(to===db.bid)return;
       const dirty=$('note').value||$('ml').value||$('mlL').value||$('mlR').value||$('temp').value||selA||editId;
       if(!dirty||await ask('還沒儲存的內容會清掉，要切換寶寶嗎？','切換'))db.switchTo(to);return}
-    if(id==='nbOpen'||id==='jcOpen'){const m=id==='nbOpen'?'new':'join';addMode=addMode===m?'':m;renderMembers();$(m==='new'?'nbName':'jcCode')?.focus();return}
+    const m={nbOpen:'new',jcOpen:'join',delOpen:'del'}[id];
+    if(m){addMode=addMode===m?'':m;renderMembers();$({new:'nbName',join:'jcCode',del:'delName'}[m])?.focus();return}
+    if(id==='delGo'){if(!baby.name||$('delName').value.trim()!==baby.name){toast('名字不一樣，沒有刪除');return}
+      go.disabled=true;go.textContent='刪除中…';await db.deleteBaby();return}
     if(id==='nbGo'){const n=$('nbName').value.trim();if(!n){toast('請填寶寶名字');return}
       if(db.anon()&&!await ask('新增寶寶的人就是管理者，要先綁定 Google 帳號，換手機才不會失去管理權。','綁定 Google'))return;
       go.disabled=true;await db.addBaby(n);return}
@@ -751,7 +756,7 @@ document.addEventListener('click',async ev=>{
     else if(id==='cLeave'){if(await ask('離開後就看不到紀錄，要再加入得重新輸入代碼。','離開'))await db.leave()}
     else if(rm){const c=carers.find(x=>x.id===rm.dataset.mrm);
       if(c&&await ask(`移除「${c.name}」？對方之後看不到紀錄，目前的代碼也會一起作廢。已存的紀錄不受影響。`,'移除')){await db.removeCarer(c.id);toast('已移除')}}
-  }catch(e){console.error(e);if(go)go.disabled=false;toast(navigator.onLine?db.why(e):'沒有網路，請連線後再試')}
+  }catch(e){console.error(e);if(go){go.disabled=false;if(id==='delGo')go.textContent='永久刪除'}toast(navigator.onLine?db.why(e):'沒有網路，請連線後再試')}
 });
 function watchBaby(){
   $('otabMem').hidden=false;
@@ -820,9 +825,9 @@ async function fbStart(){
   try{const m=sessionStorage.getItem('babylog.toast');if(m){sessionStorage.removeItem('babylog.toast');toast(m)}}catch(e){}
   const forget=async msg=>{const {[bid]:_,...rest}=mine,next=Object.keys(rest)[0]||'';mine=rest;keep(user.uid,next);
     try{await F.updateDoc(ref('users',user.uid),{baby:next,['babies.'+bid]:F.deleteField()})}catch(e){}
-    say(next?'babylog.toast':'babylog.msg',msg);location.reload()};
+    say(next?'babylog.toast':'babylog.msg',msg);history.replaceState(null,'',location.pathname+location.search);location.reload()};
   let going=false;
-  const lost=()=>{if(!going){going=true;forget('你已經不在照顧人名單裡。要再加入，請跟管理者要代碼。')}};
+  const lost=()=>{if(!going){going=true;forget('這個寶寶已被刪除，或你已不在照顧人名單裡。要再加入，請跟管理者要代碼。')}};
   const google=async()=>{const p=new U.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await U.linkWithPopup(user,p);await user.getIdToken(true)};
   return {fb:true,uid:user.uid,bid,why,anon:()=>user.isAnonymous,
     switchTo:id=>{keep(user.uid,id);location.reload()},
@@ -842,6 +847,15 @@ async function fbStart(){
     makeCode:async()=>{const c=newCode(),ends=Date.now()+CODE_DAYS*864e5,w=F.writeBatch(fs);if(baby.code)w.delete(ref('codes',baby.code));
       w.set(ref('codes',c),{baby:bid,expires:F.Timestamp.fromMillis(ends)});w.update(ref('babies',bid),{code:c,codeEnds:ends});await w.commit()},
     removeCarer:async id=>{const w=F.writeBatch(fs);w.delete(ref('babies',bid,'carers',id));if(baby.code){w.delete(ref('codes',baby.code));w.update(ref('babies',bid),{code:'',codeEnds:0})}await w.commit()},
+    // 先收回代碼和其他人的權限，再刪紀錄，最後才刪寶寶；中途斷掉可以再按一次
+    deleteBaby:async()=>{const gone=ds=>{const w=F.writeBatch(fs);for(const d of ds)w.delete(d);return w.commit()};
+      const cs=(await F.getDocsFromServer(col('babies',bid,'carers'))).docs.filter(d=>d.id!==user.uid).map(d=>d.ref);
+      going=true;try{
+        const w=F.writeBatch(fs);if(baby.code)w.delete(ref('codes',baby.code));w.update(ref('babies',bid),{code:'',codeEnds:0});for(const c of cs)w.delete(c);await w.commit();
+        for(const c of ['logs','config']){const ds=(await F.getDocsFromServer(col('babies',bid,c))).docs.map(d=>d.ref);for(let i=0;i<ds.length;i+=400)await gone(ds.slice(i,i+400))}
+        await gone([ref('babies',bid),ref('babies',bid,'carers',user.uid)]);
+      }catch(e){going=false;throw e}
+      await forget(`已刪除「${baby.name}」`)},
     leave:async()=>{going=true;await F.deleteDoc(ref('babies',bid,'carers',user.uid));await forget('已離開。要再加入，請輸入代碼。')},
     lost};
 }
