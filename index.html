@@ -155,6 +155,8 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .hb{display:grid;grid-template-columns:minmax(3em,auto) minmax(0,1fr) auto;gap:8px 10px;align-items:center;font-size:15px}
 .hb i{display:block;height:14px;background:var(--acc);border-radius:0 4px 4px 0}
 .hb b{font-variant-numeric:tabular-nums}
+.ft{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 14px;align-items:baseline;margin-top:8px;font-size:15px}
+.ft b{font-size:18px;font-variant-numeric:tabular-nums}.ft span{overflow-wrap:anywhere}.ft small{font-size:13px;color:var(--mute);text-align:right}
 .cmp{background:var(--soft);border-radius:16px;padding:14px;margin:0 0 14px}
 .cmp h2{font-size:18px;margin:0 0 2px}
 .cmp .df{margin:0 0 10px;font-size:15px}
@@ -476,6 +478,13 @@ function chartHtml(id,title,days,vals,unit,extra){
   return `<div class="chart"><div class="rd"><span>${esc(title)}</span><span>${days[i]===t?'今天':md(days[i])}　<b>${esc(vals[i])} ${unit}</b>${extra?'　'+esc(extra[i]):''}</span></div>
     <div class="plot" role="img" aria-label="${esc(title)}，每日數字請看下方表格"><span class="mx">${mx} ${unit}</span>${days.map((d,j)=>`<span class="c${d===t?' now':''}${j===i?' sel':''}" data-day="${d}"><i style="height:${vals[j]/mx*100}%"></i></span>`).join('')}</div>${xs}</div>`;
 }
+// 今天每次喝奶的時間點，右邊是和前一次的間隔（第一次會和前一天最後一次比）
+function feedTimes(tf){
+  const a=tf.filter(l=>l.time).sort((x,y)=>x.time.localeCompare(y.time));if(!a.length)return '';
+  const all=logs.filter(l=>l.kind==='feed'&&l.date&&l.time).map(stamp);
+  return `<div class="chart"><div class="rd"><span>今天喝奶時間</span><span>和前一次的間隔</span></div><div class="ft">${a.map(l=>{const t=stamp(l),p=Math.max(...all.filter(x=>x<t)),g=(t-p)/60000;
+    return `<b>${esc(l.time)}</b><span>${l.milk?esc(l.milk)+' ':''}${esc(l.ml||0)} ml</span><small>${g<=720?fmtDur(g):''}</small>`}).join('')}</div></div>`;
+}
 function renderStats(){
   const box=$('stats'),t=today();
   if(!logs.length){box.innerHTML='<p class="empty">還沒有紀錄可以分析。</p>';return}
@@ -489,7 +498,7 @@ function renderStats(){
   const avg=v=>nd?num1(v/nd):'—';
   const td=by(t),tf=feedsOf(td),pf=feedsOf(past);
   const tile=(k,v,u,d,id)=>`<div class="tile"><div class="k">${k}</div><div class="v"${id?` id="${id}"`:''}>${v}${u?`<small>${u}</small>`:''}</div>${d?`<div class="d">${d}</div>`:''}</div>`;
-  let h=`<h2>今天</h2><div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${tile('距離上次喝奶',sinceTxt(),'','','sinceFeed')}${tile('便便',act(td,'便便').length,'次')}${tile('尿尿',act(td,'尿尿').length,'次')}</div>
+  let h=`<h2>今天</h2><div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${tile('距離上次喝奶',sinceTxt(),'','','sinceFeed')}${tile('便便',act(td,'便便').length,'次')}${tile('尿尿',act(td,'尿尿').length,'次')}</div>${feedTimes(tf)}
   <h2>最近幾天</h2><div class="seg" role="group" aria-label="分析天數">${[7,14,30].map(n=>`<button type="button" data-sn="${n}" aria-pressed="${n===statN}">${n} 天</button>`).join('')}</div>
   <p class="hint">${nd?`平均以有紀錄的 ${nd} 天計算，不含今天。`:'明天起會開始計算每日平均。'}點長條可以看那天的數字。</p>`;
   const fs=feedsOf(inR);
