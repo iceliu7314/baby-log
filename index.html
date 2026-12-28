@@ -150,6 +150,10 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .plot .c.sel{background:var(--line)}
 .plot .c i{display:block;width:100%;max-width:24px;background:var(--acc);border-radius:4px 4px 0 0}
 .plot .c.now i{opacity:.55}
+.curve{overflow-x:auto;margin-top:8px;overscroll-behavior-x:contain}.curve svg{display:block}.curve text{font-size:12px;fill:var(--mute);text-anchor:middle}
+.curve text.v{fill:var(--ink);font-weight:700;font-variant-numeric:tabular-nums;paint-order:stroke;stroke:var(--soft);stroke-width:4px;stroke-linejoin:round}
+.curve .ln{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linecap:round}.curve .ln.now{stroke-dasharray:4 5}.curve .dot{fill:var(--acc);stroke:var(--soft);stroke-width:2}.curve .dot.now{fill:var(--soft);stroke:var(--acc)}
+.curve .hit{fill:transparent;cursor:pointer}.curve .hit.sel{fill:var(--line);opacity:.6}.curve .base{stroke:var(--line);stroke-width:1.5}
 .xs{display:flex;gap:2px;font-size:12px;color:var(--mute);margin-top:4px}
 .xs span{flex:1;text-align:center;white-space:nowrap}
 .xs.few{justify-content:space-between}.xs.few span{flex:none}
@@ -157,7 +161,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .hb i{display:block;height:14px;background:var(--acc);border-radius:0 4px 4px 0}
 .hb b{font-variant-numeric:tabular-nums}
 .ft{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 14px;align-items:baseline;margin-top:8px;font-size:15px}
-.ft b{font-size:18px;font-variant-numeric:tabular-nums}.ft span{overflow-wrap:anywhere}.ft small{font-size:13px;color:var(--mute);text-align:right}
+.ft b{font-size:18px;font-variant-numeric:tabular-nums}.ft b .ap{font-weight:500;margin-right:4px}.ft span{overflow-wrap:anywhere}.ft small{font-size:13px;color:var(--mute);text-align:right}
 .cmp{background:var(--soft);border-radius:16px;padding:14px;margin:0 0 14px}
 .cmp h2{font-size:18px;margin:0 0 2px}
 .cmp .df{margin:0 0 10px;font-size:15px}
@@ -460,9 +464,10 @@ const md=s=>+s.slice(5,7)+'/'+ +s.slice(8,10);
 const niceMax=v=>{if(v<=4)return Math.max(1,Math.ceil(v));const p=10**Math.floor(Math.log10(v));for(const k of [1,1.5,2,3,4,5,6,8,10])if(k*p>=v&&Number.isInteger(k*p))return k*p;return 10*p};
 const lastFeed=()=>{const now=Date.now();let b=null;for(const l of logs)if(l.kind==='feed'&&l.date&&l.time){const t=stamp(l);if(t<=now&&(b==null||t>b))b=t}return b};
 const sinceTxt=()=>{const t=lastFeed();if(t==null)return '還沒有紀錄';return '時長 '+fmtDur(Math.floor((Date.now()-t)/60000))};
+const t12=(h,m)=>`<small class="ap">${h<12?'上午':'下午'}</small>${h%12||12}:${pad(m)}`;
 const lastTxt=()=>{const t=lastFeed();if(t==null)return '—';const x=new Date(t),d=dayStr(x),n=new Date();
-  const h=x.getHours();
-  return `<small class="ap">${h<12?'上午':'下午'}</small>${h%12||12}:${pad(x.getMinutes())}`+(d===today()?'':`<small>${d===dayStr(new Date(n.getFullYear(),n.getMonth(),n.getDate()-1))?'昨天':md(d)}</small>`)};
+  
+  return t12(x.getHours(),x.getMinutes())+(d===today()?'':`<small>${d===dayStr(new Date(n.getFullYear(),n.getMonth(),n.getDate()-1))?'昨天':md(d)}</small>`)};
 // 今天和前兩天的喝奶量：用「同一時間為止」比才公平，整天總量另外標
 function renderCmp(){
   const n=new Date(),now=nowT(),box=$('cmp');
@@ -487,8 +492,24 @@ function feedTimes(tf){
   const a=tf.filter(l=>l.time).sort((x,y)=>x.time.localeCompare(y.time));if(!a.length)return '';
   const all=logs.filter(l=>l.kind==='feed'&&l.date&&l.time).map(stamp);
   return `<div class="chart"><div class="rd"><span>今天喝奶時間</span><span>和前一次的間隔</span></div><div class="ft">${a.map(l=>{const t=stamp(l),p=Math.max(...all.filter(x=>x<t)),g=(t-p)/60000;
-    return `<b>${esc(l.time)}</b><span>${l.milk?esc(l.milk)+' ':''}${esc(l.ml||0)} ml</span><small>${g<=720?fmtDur(g):''}</small>`}).join('')}</div></div>`;
+    return `<b>${t12(...l.time.split(':').map(Number))}</b><span>${l.milk?esc(l.milk)+' ':''}${esc(l.ml||0)} ml</span><small>${g<=720?fmtDur(g):''}</small>`}).join('')}</div></div>`;
 }
+// 每天奶量的曲線圖：每一點都標數字；沒有紀錄的日子留空不連線；今天還沒過完所以用虛線。天數多時可以左右滑
+function curveHtml(title,days,vals,cnt,unit){
+  const t=today(),n=days.length,w0=($('stats').clientWidth||innerWidth-32)-28,W=Math.max(w0,n*27),H=176,top=28,bot=146,step=W/n,mx=niceMax(Math.max(1,...vals));
+  const P=vals.map((v,i)=>cnt[i]?{x:step*(i+.5),y:bot-v/mx*(bot-top),v,i}:null),f=v=>v.toFixed(1);
+  // 單調曲線：線不會衝過實際數字的高低
+  const runs=[];let cur=[];for(const q of P){if(q)cur.push(q);else if(cur.length){runs.push(cur);cur=[]}}if(cur.length)runs.push(cur);
+  let path='';
+  for(const a of runs){const d=a.slice(1).map((q,i)=>(q.y-a[i].y)/step),m=a.map((q,i)=>!i?d[0]||0:i===a.length-1?d[i-1]:d[i-1]*d[i]<=0?0:2*d[i-1]*d[i]/(d[i-1]+d[i]));
+    for(let i=1;i<a.length;i++){const p=a[i-1],q=a[i],k=step/3;path+=`<path class="ln${days[q.i]===t?' now':''}" d="M${f(p.x)} ${f(p.y)}C${f(p.x+k)} ${f(p.y+m[i-1]*k)} ${f(q.x-k)} ${f(q.y-m[i]*k)} ${f(q.x)} ${f(q.y)}"/>`}}
+  const s=Math.max(0,days.indexOf(statSel)),every=step>=38?1:2;
+  return `<div class="chart"><div class="rd"><span>${esc(title)}（${unit}）</span><span>${days[s]===t?'今天':md(days[s])}　<b>${cnt[s]?vals[s]+' '+unit:'沒有紀錄'}</b>${cnt[s]?'　'+cnt[s]+' 次':''}</span></div>
+    <div class="curve"><svg width="${f(W)}" height="${H}" role="img" aria-label="${esc(title)}曲線圖，每日數字請看下方表格">${days.map((d,i)=>`<rect class="hit${i===s?' sel':''}" data-day="${d}" x="${f(step*i)}" y="0" width="${f(step)}" height="${bot}"/>`).join('')}
+    <line class="base" x1="0" x2="${f(W)}" y1="${bot}" y2="${bot}"/><g pointer-events="none">${path}${P.map(q=>q?`<circle class="dot${days[q.i]===t?' now':''}" cx="${f(q.x)}" cy="${f(q.y)}" r="4.5"/>`:'').join('')}${P.map(q=>q?`<text class="v" x="${f(q.x)}" y="${f(q.y-10)}">${q.v}</text>`:'').join('')}
+    ${days.map((d,i)=>(n-1-i)%every?'':`<text x="${f(step*(i+.5))}" y="${bot+20}">${d===t?'今天':md(d)}</text>`).join('')}</g></svg></div>${W>w0+1?'<p class="hint" style="margin:4px 0 0">左右滑可以看更早的日子。</p>':''}</div>`;
+}
+let curveAt=null;   // 曲線圖捲到哪裡；換天數時回到最右邊（今天）
 function renderStats(){
   const box=$('stats'),t=today();
   if(!logs.length){box.innerHTML='<p class="empty">還沒有紀錄可以分析。</p>';return}
@@ -504,13 +525,13 @@ function renderStats(){
   const tile=(k,v,u,d,id)=>`<div class="tile"><div class="k">${k}</div><div class="v"${id?` id="${id}"`:''}>${v}${u?`<small>${u}</small>`:''}</div>${d?`<div class="d">${d}</div>`:''}</div>`;
   let h=`<h2>今天</h2><div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${tile('上次喝奶',lastTxt(),'',`<span id="sinceFeed">${sinceTxt()}</span>`,'lastFeedAt')}${tile('便便',act(td,'便便').length,'次')}${tile('尿尿',act(td,'尿尿').length,'次')}</div>${feedTimes(tf)}
   <h2>最近幾天</h2><div class="seg" role="group" aria-label="分析天數">${[7,14,30].map(n=>`<button type="button" data-sn="${n}" aria-pressed="${n===statN}">${n} 天</button>`).join('')}</div>
-  <p class="hint">${nd?`平均以有紀錄的 ${nd} 天計算，不含今天。`:'明天起會開始計算每日平均。'}點長條可以看那天的數字。</p>`;
+  <p class="hint">${nd?`平均以有紀錄的 ${nd} 天計算，不含今天。`:'明天起會開始計算每日平均。'}點圖上的日子可以看那天的數字。</p>`;
   const fs=feedsOf(inR);
   if(fs.length){
     const ts=fs.filter(l=>l.time).map(stamp).sort((a,b)=>a-b),gaps=[];
     for(let i=1;i<ts.length;i++){const g=(ts[i]-ts[i-1])/60000;if(g>0&&g<=720)gaps.push(g)}   // 超過 12 小時當作漏記
     h+=`<h2>喝奶</h2><div class="tiles">${tile('平均每天',nd?Math.round(ml(pf)/nd):'—','ml',nd?avg(pf.length)+' 次':'')}${tile('平均每次',Math.round(ml(fs)/fs.length),'ml',gaps.length?'間隔約 '+fmtDur(gaps.reduce((a,b)=>a+b,0)/gaps.length):'')}</div>`
-      +chartHtml('feed','每天奶量',days,days.map(d=>ml(feedsOf(by(d)))),'ml',days.map(d=>feedsOf(by(d)).length+' 次'));
+      +curveHtml('每天奶量',days,days.map(d=>ml(feedsOf(by(d)))),days.map(d=>feedsOf(by(d)).length),'ml');
   }
   const pp=act(inR,'便便'),pe=act(inR,'尿尿');
   if(pp.length||pe.length){
@@ -532,12 +553,15 @@ function renderStats(){
   const ol=Object.entries(oth).sort((a,b)=>b[1].n-a[1].n);
   if(ol.length)h+=`<h2>其他動作</h2><div class="tbl"><table><tr><th>動作</th><th>次數</th><th>最近一次</th></tr>${ol.map(([a,o])=>`<tr><td>${esc(a)}</td><td>${o.n}</td><td>${md(o.last)} ${esc(o.last.slice(10))}</td></tr>`).join('')}</table></div>`;
   h+=`<details id="statDet"${statOpen?' open':''}><summary>每日數字表格</summary><div class="tbl"><table><tr><th>日期</th><th>喝奶</th><th>奶量</th><th>便便</th><th>尿尿</th><th>擠奶</th></tr>${[...days].reverse().map(d=>{const a=by(d),f=feedsOf(a);return `<tr><td>${d===t?'今天':md(d)}</td><td>${f.length}</td><td>${ml(f)}</td><td>${act(a,'便便').length}</td><td>${act(a,'尿尿').length}</td><td>${pumpMl(a)}</td></tr>`}).join('')}</table></div><p class="hint">奶量、擠奶的單位是 ml，其他是次數。</p></details>`;
+  const oc=box.querySelector('.curve');if(oc&&curveAt!=null)curveAt=oc.scrollLeft;
   box.innerHTML=h;
+  const cv=box.querySelector('.curve');if(cv){cv.scrollLeft=curveAt??cv.scrollWidth;curveAt=cv.scrollLeft}
   $('statDet').ontoggle=e=>{statOpen=e.target.open};
 }
 $('stats').addEventListener('click',e=>{
-  const b=e.target.closest('[data-sn]');if(b){statN=+b.dataset.sn;renderStats();return}
+  const b=e.target.closest('[data-sn]');if(b){statN=+b.dataset.sn;curveAt=null;renderStats();return}
   const c=e.target.closest('[data-day]');if(c){statSel=c.dataset.day;renderStats()}});
+let rsW=innerWidth;addEventListener('resize',()=>{if(innerWidth!==rsW){rsW=innerWidth;if(!$('viewLog').hidden&&logTab==='stats'){curveAt=null;renderStats()}}});
 for(const b of document.querySelectorAll('[data-ltab]'))b.onclick=()=>{logTab=b.dataset.ltab;
   for(const x of document.querySelectorAll('[data-ltab]'))x.setAttribute('aria-pressed',x===b);
   $('stats').hidden=logTab!=='stats';$('logSec').hidden=logTab!=='list';renderList()};
