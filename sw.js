@@ -28,7 +28,7 @@ self.addEventListener('fetch', e => {
   if (e.request.mode === 'navigate') {
     if (u.origin === scope.origin && (u.pathname === scope.pathname || u.pathname === scope.pathname + 'index.html')) e.respondWith(page(e));
   } else if ((u.origin === 'https://www.gstatic.com' && u.pathname.startsWith('/firebasejs/')) || u.origin === 'https://fonts.gstatic.com' || u.origin === 'https://fonts.googleapis.com'
-    || (u.origin === scope.origin && /\/(icon-192|apple-touch-icon)\.png$/.test(u.pathname))) {
+    || (u.origin === scope.origin && /\/((icon-192|apple-touch-icon)\.png|jsqr-1\.4\.0\.js)$/.test(u.pathname))) {
     e.respondWith(fixed(e.request));
   }
 });

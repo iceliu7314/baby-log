@@ -128,6 +128,8 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .dlg.on{display:flex}
 .dlg div{background:var(--bg);border-radius:20px;padding:20px;max-width:340px;width:100%}
 .dlg p{margin:0 0 16px}
+.scan p{margin:0 0 12px}.scan video{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#000;border-radius:14px;margin-bottom:12px}.scan video[hidden]{display:none}.scan .two{margin:0;padding:0}
+.gate form .scanbtn{background:var(--ink);color:var(--bg)}
 .dlg .b{display:flex;gap:8px;justify-content:flex-end}
 .stat h2{font-size:18px;margin:26px 0 8px}
 .stat h2 .status{font-weight:500}
@@ -182,7 +184,8 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
     <label class="f" for="gBaby">寶寶名字</label><input type="text" id="gBaby" maxlength="20" placeholder="例如：小米">
     <label class="f" for="gMe0">你的稱呼</label><input type="text" id="gMe0" maxlength="20" placeholder="例如：媽媽">
     <button type="submit" class="btn">建立</button></form>
-  <form id="gJoin" autocomplete="off"><h2>用代碼加入</h2><p class="hint">輸入家人給你的代碼，不用登入 Google。</p>
+  <form id="gJoin" autocomplete="off"><h2>用代碼加入</h2><p class="hint">掃描家人手機上的 QR code，或輸入代碼，不用登入 Google。</p>
+    <button type="button" class="btn scanbtn" data-scan="gCode">掃描 QR code</button>
     <label class="f" for="gCode">邀請代碼</label><input type="text" id="gCode" maxlength="12" placeholder="例如：ABCD-2345" autocapitalize="characters" spellcheck="false" style="font-size:22px;font-weight:700;letter-spacing:.08em;text-align:center">
     <label class="f" for="gMe">你的稱呼</label><input type="text" id="gMe" maxlength="20" placeholder="例如：爸爸、阿嬤">
     <button type="submit" class="btn">加入照顧</button></form>
@@ -277,6 +280,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 </div>
 </main>
 <div class="toast" id="toast"></div>
+<div class="dlg" id="scan" role="dialog" aria-modal="true" aria-labelledby="scanMsg"><div class="scan"><p id="scanMsg" aria-live="polite"></p><video id="scanV" playsinline muted hidden></video><div class="two"><button type="button" class="btn" id="scanPic">從照片選</button><button type="button" class="btn ghost" id="scanNo">取消</button></div><input type="file" id="scanF" accept="image/*" hidden></div></div>
 <div class="dlg" id="dlg"><div><p id="dlgMsg"></p><div class="b"><button class="btn ghost" id="dlgNo">取消</button><button class="btn" id="dlgYes">刪除</button></div></div></div>
 
 <script>
@@ -728,6 +732,32 @@ const OWNER='iceliu7314@gmail.com';      // 目前只有這個帳號能建立寶
 const CODE_DAYS=7,ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(b=>ABC[b&31]).join('');
 const cleanCode=v=>v.toUpperCase().replace(/[^A-Z0-9]/g,'');
+// 掃描 QR code：影像只在手機裡辨識，不會上傳；只取出邀請代碼，不會打開掃到的網址
+const readCode=t=>{const m=/#join=([\w-]+)/.exec(t),c=cleanCode(m?m[1]:/^[\w-]{8,9}$/.test(t.trim())?t:'');return c.length===8?c:''};
+let scanTo='',scanCam=null,scanRun=0,scanLib=null;
+const scanMsg=t=>{$('scanMsg').textContent=t};
+const loadQr=()=>scanLib??=new Promise((ok,no)=>{const e=document.createElement('script');e.src='jsqr-1.4.0.js';e.onload=()=>ok(window.jsQR);e.onerror=()=>{scanLib=null;e.remove();no(new Error('jsqr'))};document.head.append(e)});
+function scanStop(){scanRun++;if(scanCam)for(const t of scanCam.getTracks())t.stop();scanCam=null;$('scanV').srcObject=null;$('scanV').hidden=true;$('scan').classList.remove('on')}
+function scanRead(src,w,h,max,inv){const k=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height);return window.jsQR(d.data,c.width,c.height,{inversionAttempts:inv})?.data||''}
+function scanGot(t){const c=readCode(t);if(!c)return false;const to=$(scanTo);scanStop();if(!to)return true;to.value=showCode(c);
+  if(scanTo==='gCode')$('gMe').focus();toast(scanTo==='gCode'?'已讀到代碼，填好稱呼再按加入':'已讀到代碼，請按「加入」');return true}
+async function scanOpen(to){scanTo=to;const run=++scanRun,v=$('scanV');$('scan').classList.add('on');scanMsg('正在打開相機…');
+  try{await loadQr()}catch(e){if(run===scanRun)scanMsg('掃描功能沒有載入，請檢查網路，或直接輸入代碼。');return}
+  if(run!==scanRun)return;let cam;
+  try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false})}
+  catch(e){if(run===scanRun)scanMsg(e&&e.name==='NotAllowedError'?'沒有相機權限。請到瀏覽器設定允許使用相機，或按「從照片選」。':'打不開相機，請按「從照片選」，或直接輸入代碼。');return}
+  if(run!==scanRun){for(const t of cam.getTracks())t.stop();return}
+  scanCam=cam;v.srcObject=cam;v.hidden=false;scanMsg('把 QR code 放進畫面中');try{await v.play()}catch(e){}
+  while(run===scanRun){if(v.videoWidth){const t=scanRead(v,v.videoWidth,v.videoHeight,800,'dontInvert');if(t&&!scanGot(t))scanMsg('這不是邀請用的 QR code，請換一個')}await new Promise(r=>setTimeout(r,150))}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(b)scanOpen(b.dataset.scan)});
+$('scanNo').onclick=scanStop;$('scanPic').onclick=()=>$('scanF').click();
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&scanCam)scanStop()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('scan').classList.contains('on'))scanStop()});
+$('scanF').onchange=async()=>{const f=$('scanF').files[0];$('scanF').value='';if(!f)return;const u=URL.createObjectURL(f);
+  try{await loadQr();const i=new Image();i.src=u;await i.decode();let t='';for(const m of [1000,600,1800])if((t=scanRead(i,i.naturalWidth,i.naturalHeight,m,'attemptBoth')))break;
+    if(!t)scanMsg('照片裡找不到 QR code，請換一張清楚一點的。');else if(!scanGot(t))scanMsg('這不是邀請用的 QR code，請換一個')}
+  catch(e){scanMsg('讀不到這張照片，請換一張，或直接輸入代碼。')}finally{URL.revokeObjectURL(u)}};
 const showCode=c=>c.slice(0,4)+'-'+c.slice(4);
 const syncTxt=()=>(baby.name?baby.name+' · ':'')+'已同步';
 const amOwner=()=>!!db&&baby.owner===db.uid;
@@ -769,7 +799,7 @@ function renderMembers(){
   +`<div class="sec" style="margin-top:28px"><h2>我照顧的寶寶</h2></div><ul class="optlist">${babyList().map(([id,n])=>`<li><label>${esc(n||'寶寶')}${id===db.bid?'<span class="status">目前</span>':''}</label>${id===db.bid?'':`<button type="button" class="del" data-baby="${esc(id)}">切換</button>`}</li>`).join('')}</ul>
   <div class="two"><button type="button" class="btn" id="nbOpen">新增寶寶</button><button type="button" class="btn ghost" id="jcOpen">用代碼加入</button></div>`
   +(addMode==='new'?`<div class="add"><input type="text" id="nbName" maxlength="20" placeholder="寶寶名字" aria-label="新寶寶的名字"><button type="button" class="btn" id="nbGo">建立</button></div><p class="hint">會有自己的紀錄和代碼，跟目前的寶寶分開。</p>`
-   :addMode==='join'?`<div class="add"><input type="text" id="jcCode" maxlength="12" placeholder="邀請代碼" aria-label="邀請代碼" autocapitalize="characters" spellcheck="false"><button type="button" class="btn" id="jcGo">加入</button></div>`:'')
+   :addMode==='join'?`<div class="add"><input type="text" id="jcCode" maxlength="12" placeholder="邀請代碼" aria-label="邀請代碼" autocapitalize="characters" spellcheck="false"><button type="button" class="btn" id="jcGo">加入</button></div><button type="button" class="btn ghost" data-scan="jcCode" style="width:100%;margin-top:8px">掃描 QR code</button>`:'')
   +(own?`<button type="button" class="link" id="delOpen" style="margin-top:24px">刪除「${esc(baby.name||'寶寶')}」</button>`:'')
   +(own&&addMode==='del'?`<div class="card"><b>永久刪除「${esc(baby.name)}」</b><p class="hint">所有紀錄、選項和代碼都會刪掉，${carers.length>1?`其他 ${carers.length-1} 位照顧人也會看不到，`:''}<b>無法復原</b>。想留備份，請先到紀錄頁按「載入全部」，再按「複製成表格」。</p><div class="add"><input type="text" id="delName" maxlength="20" placeholder="輸入寶寶名字確認" aria-label="輸入寶寶名字確認刪除" autocomplete="off"><button type="button" class="btn" id="delGo" style="background:var(--acc);color:var(--accInk)">永久刪除</button></div></div>`:'');
 }
@@ -851,7 +881,7 @@ async function fbStart(){
   const setup=u=>new Promise(res=>{gate(true);$('gLogout').hidden=!u;
     const boss=!!u&&u.email===OWNER;$('gNew').hidden=!boss;$('gGoogle').hidden=!!u&&!u.isAnonymous;
     const h=/^#join=([\w-]+)/.exec(location.hash);if(h&&!$('gCode').value)$('gCode').value=showCode(cleanCode(h[1]));
-    const run=(f,job)=>f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');b.disabled=true;
+    const run=(f,job)=>f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button:not([type=button])');b.disabled=true;
       try{if(await job())res(u)}catch(x){console.error(x);toast(why(x))}b.disabled=false};
     run($('gJoin'),async()=>{const c=cleanCode($('gCode').value),me=$('gMe').value.trim();
       if(c.length!==8){toast('代碼是 8 個英文或數字');return}if(!me){toast('請填你的稱呼');return}
