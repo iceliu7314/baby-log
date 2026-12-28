@@ -43,10 +43,10 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .chip:active{transform:scale(.95)}
 .top{display:flex;align-items:center;gap:12px}
 .top .link{margin-left:auto}
-.logbtn{min-height:40px;padding:0 16px;border:1.5px solid var(--acc);border-radius:999px;background:var(--bg);color:var(--acc);font:inherit;font-size:16px;font-weight:700;cursor:pointer;white-space:nowrap}
-.logbtn span{margin-left:6px;font-weight:500;font-size:13px}
+.logbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;width:72px;height:72px;padding:0;border:2px solid var(--acc);border-radius:16px;background:var(--bg);color:var(--acc);font:inherit;font-size:20px;line-height:1.25;font-weight:700;cursor:pointer;white-space:nowrap}
+.logbtn span{font-weight:500;font-size:14px}.logbtn span:empty{display:none}.logbtn:active{background:var(--soft)}
 .log{margin-top:8px!important}
-@media(max-width:420px){h1{font-size:26px}.top{gap:8px}.logbtn{padding:0 12px}}
+@media(max-width:420px){h1{font-size:26px}.top{gap:8px}.top .link{flex:none}}
 .optlist{list-style:none;margin:0;padding:0;background:var(--bg);border-radius:16px;border:1.5px solid var(--line)}
 .optlist li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:0 4px 0 14px}
 .optlist li:last-child{border-bottom:0}
