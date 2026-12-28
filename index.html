@@ -57,6 +57,9 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .optlist li:last-child{border-bottom:0}
 .optlist label{flex:1;display:flex;align-items:center;gap:12px;min-height:50px;cursor:pointer;font-size:17px}
 .optlist input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
+.kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.kinds label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 6px;background:var(--bg);border:1.5px solid var(--line);border-radius:16px;font-size:16px;font-weight:700;cursor:pointer;white-space:nowrap}
+.kinds input{width:20px;height:20px;margin:0;accent-color:var(--acc);flex:none}
 .optlist .del{min-width:44px;min-height:44px;background:none;border:0;color:var(--mute);font:inherit;font-size:14px;cursor:pointer}
 .hint{color:var(--mute);font-size:14px;margin:4px 0 0}
 .chip .x{position:absolute;right:8px;top:50%;translate:0 -50%;width:22px;height:22px;border-radius:50%;background:var(--line);color:var(--ink);font-size:14px;line-height:22px;text-align:center;display:none}
@@ -266,6 +269,8 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 <div id="viewOpts" hidden>
 <div class="top"><h1>選項設定</h1><button type="button" class="link" id="backMain">← 回填寫</button></div>
 <p class="sub">有勾的選項才會出現在紀錄表單上。取消勾選或刪除，不會影響已經存好的紀錄。</p>
+<div class="sec" style="margin-top:0"><h2>要記錄的功能 <span class="status">有勾的才會出現在填寫頁</span></h2></div>
+<div class="kinds" id="kinds"></div>
 <div class="seg" role="group" aria-label="設定分類"><button type="button" data-otab="act" aria-pressed="true">動作</button><button type="button" data-otab="feed" aria-pressed="false">喝奶</button><button type="button" data-otab="pump" aria-pressed="false">擠母奶</button><button type="button" data-otab="members" aria-pressed="false" id="otabMem" hidden>照顧人</button></div>
 <div id="optSecs"></div>
 <div class="card" id="instBox" hidden style="margin-top:28px"><b>裝成 App</b><p class="hint" id="instTxt" style="margin:4px 0 0"></p><button type="button" class="btn" id="instGo" hidden style="margin-top:12px;width:100%">安裝到手機</button></div>
@@ -318,8 +323,19 @@ const updDur=()=>{const d=durMin($('time').value,$('endT').value);$('durOut').in
 const updTot=()=>{const l=+$('mlL').value||0,r=+$('mlR').value||0;$('pumpTot').textContent=(l||r)?`共 ${l+r} ml`:''};
 const openDate=today(),openTime=nowT();   // 開網頁當下
 let db=null,mode='local',readOnly=false;
-const fixOpts=o=>{const r=defOpts();for(const k in KINDS){if(Array.isArray(o?.[k]))r[k]=o[k].map(String);if(Array.isArray(o?.off?.[k]))r.off[k]=o.off[k].map(String)}return r};
+const fixOpts=o=>{const r=defOpts();for(const k in KINDS){if(Array.isArray(o?.[k]))r[k]=o[k].map(String);if(Array.isArray(o?.off?.[k]))r.off[k]=o.off[k].map(String)}if(Array.isArray(o?.off?.kinds))r.off.kinds=o.off.kinds.map(String);return r};
 const isOn=(k,o)=>!opts.off[k].includes(o);
+// 記錄功能：動作、喝奶預設啟用；擠母奶預設關閉，但沒設定過又已經有擠奶紀錄的寶寶維持啟用
+const KN={act:'動作',feed:'喝奶',pump:'擠母奶'};
+const kindOn=k=>opts.off.kinds?!opts.off.kinds.includes(k):k!=='pump'||logs.some(l=>l.kind==='pump');
+function renderKinds(){
+  const on=Object.keys(KN).filter(kindOn);
+  if(!editId&&on.length&&!on.includes(kind))setKind(on[0]);
+  for(const b of document.querySelectorAll('[data-kind]'))b.hidden=!on.includes(b.dataset.kind)&&b.dataset.kind!==kind;
+  for(const b of document.querySelectorAll('[data-otab]'))if(KN[b.dataset.otab])b.hidden=!on.includes(b.dataset.otab);
+  if(KN[optTab]&&on.length&&!on.includes(optTab)){optTab=on[0];if(!$('viewOpts').hidden)renderSettings()}
+  $('kinds').innerHTML=Object.keys(KN).map(k=>`<label><input type="checkbox" data-kon="${k}" ${on.includes(k)?'checked':''}>${KN[k]}</label>`).join('');
+}
 function setKind(k){kind=k;$('feedBox').hidden=k!=='feed';$('pumpBox').hidden=k!=='pump';$('actBox').hidden=k!=='act';
   $('timeLbl').textContent=k==='pump'?'開始時間':'時間';$('endWrap').hidden=$('durOut').hidden=$('endNow').hidden=k!=='pump';updDur();
   for(const b of document.querySelectorAll('[data-kind]'))b.setAttribute('aria-pressed',b.dataset.kind===k)}
@@ -374,7 +390,7 @@ function route(force){const v=force||({'#options':'options','#records':'records'
 function renderFilter(){
   const f=$('fAction'),v=f.value;
   const all=[...new Set([...opts.actions,...logs.filter(l=>l.kind==='act'&&l.action).map(l=>l.action)])];
-  f.innerHTML='<option value="">全部紀錄</option><option value="__act">只看動作</option><option value="__feed">只看喝奶</option><option value="__pump">只看擠母奶</option><option value="__temp">只看體溫</option>'+all.map(a=>`<option>${esc(a)}</option>`).join('');
+  f.innerHTML='<option value="">全部紀錄</option><option value="__act">只看動作</option><option value="__feed">只看喝奶</option>'+(kindOn('pump')||logs.some(l=>l.kind==='pump')?'<option value="__pump">只看擠母奶</option>':'')+'<option value="__temp">只看體溫</option>'+all.map(a=>`<option>${esc(a)}</option>`).join('');
   f.value=all.includes(v)||v.startsWith('__')?v:'';
 }
 const match=(l,fa)=>!fa||(fa==='__temp'?l.temp>0:fa.startsWith('__')?l.kind===fa.slice(2):l.kind==='act'&&l.action===fa);
@@ -416,7 +432,7 @@ function renderList(){
   }
   $('list').innerHTML=html;
 }
-const renderOpts=()=>{for(const k of ['actions','amounts','milks','lumps','feedMins'])renderChips(k);renderPresets()};
+const renderOpts=()=>{for(const k of ['actions','amounts','milks','lumps','feedMins'])renderChips(k);renderPresets();renderKinds()};
 const renderAll=()=>{renderOpts();renderFilter();renderList()};
 
 function resetForm(){
@@ -598,6 +614,10 @@ for(const id of ['date','time','endT'])$(id).addEventListener('click',e=>{try{e.
 for(const [id,k] of [['newAction','actions'],['newAmount','amounts'],['newMilk','milks'],['newLump','lumps'],['newMins','feedMins']])
   $(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addOpt(k)}});
 document.addEventListener('change',e=>{
+  const kc=e.target.closest('[data-kon]');
+  if(kc){const off=Object.keys(KN).filter(k=>k===kc.dataset.kon?!kc.checked:!kindOn(k));
+    if(off.length===3){kc.checked=true;toast('至少要留一個功能');return}
+    opts.off.kinds=off;saveOpts();renderKinds();renderFilter();document.querySelector(`[data-kon="${kc.dataset.kon}"]`).focus();return}
   const c=e.target.closest('[data-ck]');if(!c)return;
   const k=c.dataset.ck,o=opts[k][+c.dataset.i];if(o==null)return;
   opts.off[k]=c.checked?opts.off[k].filter(x=>x!==o):[...opts.off[k],o];
@@ -677,7 +697,7 @@ $('status').textContent='連線中…';
     if(!s.metadata.fromCache){got=true;clearTimeout(timer);$('status').textContent=db.fb?syncTxt():'已同步，家人可一起記錄。';synced=true}
     logs=s.docs.map(d=>{const x=d.data();return{id:d.id,kind:normKind(x.kind),end:String(x.end||''),left:Math.max(0,+x.left||0),right:Math.max(0,+x.right||0),lump:String(x.lump||''),lumpL:String(x.lumpL||''),lumpR:String(x.lumpR||''),date:String(x.date||''),time:String(x.time||''),action:String(x.action||''),
       reactions:Array.isArray(x.reactions)?x.reactions.map(String):[],milk:String(x.milk||''),ml:Math.max(0,+x.ml||0),mins:Number.isFinite(x.mins)?Math.max(0,x.mins):null,temp:x.temp!=null&&Number.isFinite(+x.temp)?+x.temp:0,note:String(x.note||''),at:+x.at||0}});
-    renderFilter();renderList();
+    renderFilter();renderKinds();renderList();
     if(first&&db.fb)offerMigrate();
   },e=>{clearTimeout(timer);
     if(e&&e.code==='permission-denied'&&db.fb)db.lost();
