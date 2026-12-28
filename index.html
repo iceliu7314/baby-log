@@ -166,9 +166,9 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
   <div class="chips" id="actions"></div>
   <div class="add" data-for="actions" hidden><input type="text" id="newAction" placeholder="新增動作，例如：爬行" maxlength="20"><button type="button" class="btn" data-add="actions">加入</button></div>
 
-  <div class="sec"><h2>反應 <span class="status">可複選</span></h2></div>
-  <div class="chips" id="reactions"></div>
-  <div class="add" data-for="reactions" hidden><input type="text" id="newReaction" placeholder="新增反應，例如：咯咯笑" maxlength="20"><button type="button" class="btn" data-add="reactions">加入</button></div>
+  <div class="sec"><h2>份量 <span class="status">選填</span></h2></div>
+  <div class="chips" id="amounts"></div>
+  <div class="add" data-for="amounts" hidden><input type="text" id="newAmount" placeholder="新增份量，例如：很多" maxlength="20"><button type="button" class="btn" data-add="amounts">加入</button></div>
 
   <div class="sec"><h2>體溫 <span class="status">選填，按 ＋／− 從 36.6 開始</span></h2><button type="button" class="link" id="tempClear" hidden>不記體溫</button></div>
   <div class="ml tml"><button type="button" class="pm" data-tmp="-1" aria-label="減 0.1 度">−</button><input type="number" id="temp" inputmode="decimal" min="30" max="45" step="0.1" placeholder="36.6" aria-label="體溫（°C）"><span class="u">°C</span><button type="button" class="pm" data-tmp="1" aria-label="加 0.1 度">+</button></div>
@@ -216,13 +216,13 @@ const nowT=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes
 const WD='日一二三四五六';
 const dayLabel=s=>{const [y,m,d]=s.split('-').map(Number);const w=new Date(y,m-1,d).getDay();const t=today();return (s===t?'今天 · ':'')+m+'月'+d+'日（'+WD[w]+'）'};
 
-const DEF={actions:['便便','尿尿','翻身','抬頭','抓握','踢腿','揉眼睛','打哈欠','伸懶腰','微笑'],reactions:['開心','平靜','專注','好奇','想睡','煩躁','哭泣','驚嚇'],milks:['母奶','能恩'],lumps:['無硬塊','輕微硬塊','明顯硬塊','脹痛'],
+const DEF={actions:['便便','尿尿','翻身','抬頭','抓握','踢腿','揉眼睛','打哈欠','伸懶腰','微笑'],amounts:['微量','一般','炸裂'],milks:['母奶','能恩'],lumps:['無硬塊','輕微硬塊','明顯硬塊','脹痛'],
   feedMl:['60','80','90','120','150','180'],pumpMl:['60','100','150']};
-const KINDS={actions:'動作',reactions:'反應',milks:'奶的種類',feedMl:'喝奶量快速選擇（ml）',pumpMl:'擠奶量快速選擇（ml）',lumps:'硬塊感覺'};
+const KINDS={actions:'動作',amounts:'份量',milks:'奶的種類',feedMl:'喝奶量快速選擇（ml）',pumpMl:'擠奶量快速選擇（ml）',lumps:'硬塊感覺'};
 const NUMK=new Set(['feedMl','pumpMl']);
-const GROUPS={act:['actions','reactions'],feed:['milks','feedMl'],pump:['pumpMl','lumps']};
+const GROUPS={act:['actions','amounts'],feed:['milks','feedMl'],pump:['pumpMl','lumps']};
 let optTab='act';
-const DEF_OFF={actions:['翻身','抬頭','抓握','踢腿','揉眼睛','打哈欠','伸懶腰','微笑'],reactions:['開心','平靜','專注','好奇','想睡','煩躁','驚嚇'],feedMl:['60','90','120','150','180'],pumpMl:['60']};
+const DEF_OFF={actions:['翻身','抬頭','抓握','踢腿','揉眼睛','打哈欠','伸懶腰','微笑'],feedMl:['60','90','120','150','180'],pumpMl:['60']};
 const defOpts=()=>{const r={off:{}};for(const k in KINDS){r[k]=[...DEF[k]];r.off[k]=[...(DEF_OFF[k]||[])]}return r};
 let opts=defOpts();
 // 雲端版預設只讀最近 3 個月，省讀取次數；要看更早的再載入全部
@@ -230,6 +230,7 @@ const SINCE=(()=>{const d=new Date();d.setMonth(d.getMonth()-3);return d.getFull
 let allLogs=false,unsubLogs=null,subLogs=null;
 function loadAll(){if(allLogs||!subLogs)return;allLogs=true;document.getElementById('list').innerHTML='<p class="empty">讀取中…</p>';subLogs()}
 document.getElementById('moreGo').onclick=loadAll;
+// reactions：現在存「份量」（單選）；舊紀錄裡可能還是以前的反應，照樣保留顯示
 let logs=[];        // {id,kind:'act'|'feed'|'pump',date,time,action,reactions,milk,ml,mins,end,left,right,lump,note,at}
 let lumpSide='R';
 let kind='act',selA='',selR=new Set(),selM='',selL={L:'',R:''},editId=null;
@@ -338,7 +339,7 @@ function renderList(){
   }
   $('list').innerHTML=html;
 }
-const renderOpts=()=>{for(const k of ['actions','reactions','milks','lumps'])renderChips(k);renderPresets()};
+const renderOpts=()=>{for(const k of ['actions','amounts','milks','lumps'])renderChips(k);renderPresets()};
 const renderAll=()=>{renderOpts();renderFilter();renderList()};
 
 function resetForm(){
@@ -352,7 +353,7 @@ function resetForm(){
 
 // ---------- storage ops ----------
 async function saveOpts(){
-  if(mode==='db'){try{await db.doc('config/options').set({actions:opts.actions,reactions:opts.reactions,milks:opts.milks,lumps:opts.lumps,feedMl:opts.feedMl,pumpMl:opts.pumpMl,off:opts.off})}catch(e){fail(e)}}
+  if(mode==='db'){try{await db.doc('config/options').set({actions:opts.actions,amounts:opts.amounts,milks:opts.milks,lumps:opts.lumps,feedMl:opts.feedMl,pumpMl:opts.pumpMl,off:opts.off})}catch(e){fail(e)}}
   else lsSave();
 }
 async function saveLog(rec){
@@ -380,7 +381,7 @@ document.addEventListener('click',async ev=>{
     if(c.dataset.open){const row=document.querySelector(`.add[data-for="${c.dataset.open}"]`);
       if(c.dataset.oside){const same=lumpSide===c.dataset.oside;lumpSide=c.dataset.oside;$('lumps'+lumpSide).parentNode.after(row);row.hidden=same&&!row.hidden?true:false}else row.hidden=!row.hidden;if(!row.hidden)row.querySelector('input').focus();return}
     const k=c.dataset.k;if(!k)return;const o=opts[k][+c.dataset.i];
-    if(k==='actions')selA=selA===o?'':o;else if(k==='milks')selM=o;else if(k==='lumps'){const s=c.dataset.ls;selL[s]=selL[s]===o?'':o}else selR.has(o)?selR.delete(o):selR.add(o);
+    if(k==='actions')selA=selA===o?'':o;else if(k==='milks')selM=o;else if(k==='lumps'){const s=c.dataset.ls;selL[s]=selL[s]===o?'':o}else pickAmt(o,selR.has(o));
     renderChips(k);return}
   const sd=ev.target.closest('[data-side]');
   if(sd){const i=$('ml'+sd.dataset.side);i.value=Math.max(0,Math.min(999,(+i.value||0)+(+sd.dataset.d)));updTot();return}
@@ -409,21 +410,22 @@ document.addEventListener('click',async ev=>{
       for(const v of [selL.L,selL.R])if(v&&!opts.lumps.includes(v))opts.lumps.push(v)}
     else if(l.kind==='feed'){setKind('feed');selM=l.milk;$('ml').value=l.ml||'';$('mins').value=l.mins??'';if(l.milk&&!opts.milks.includes(l.milk))opts.milks.push(l.milk)}
     else{setKind('act');selA=l.action||'';selR=new Set(l.reactions||[]);$('temp').value=l.temp>0?fmtT(l.temp):'';updTemp();
-    for(const k of ['actions','reactions'])for(const v of (k==='actions'?[l.action]:l.reactions||[]))if(v&&!opts[k].includes(v))opts[k].push(v)}
+    if(l.action&&!opts.actions.includes(l.action))opts.actions.push(l.action)}
     $('editbar').hidden=false;$('save').textContent='更新紀錄';renderOpts();
     goView('main');return}
   const d1=ev.target.closest('[data-del]');
   if(d1){const l=logs.find(x=>x.id===d1.dataset.del);if(l&&await ask(`刪除 ${l.date} ${l.time}「${l.kind==='pump'?'擠母奶':l.kind==='feed'?'喝奶':l.action||'體溫 '+fmtT(l.temp)+'°C'}」這筆紀錄？`)){await delLog(l.id);toast('已刪除')}}
 });
+function pickAmt(o,off){for(const x of opts.amounts)selR.delete(x);if(!off)selR.add(o)}
 function addOpt(k,sInp){
   const fromSettings=!!sInp;
-  const inp=sInp||$({actions:'newAction',reactions:'newReaction',milks:'newMilk',lumps:'newLump'}[k]);let v=inp.value.trim();
+  const inp=sInp||$({actions:'newAction',amounts:'newAmount',milks:'newMilk',lumps:'newLump'}[k]);let v=inp.value.trim();
   if(!v)return;
   if(NUMK.has(k)){const n=Math.round(+v);if(!(n>0&&n<1000)){toast('請輸入 1–999 的數字');return}v=String(n)}
   if(!opts[k].includes(v)){opts[k].push(v);if(NUMK.has(k))opts[k]=numSort(opts[k])}
   opts.off[k]=opts.off[k].filter(x=>x!==v);   // 新增的選項自動勾選
   saveOpts();
-  if(!fromSettings){if(k==='actions')selA=v;else if(k==='milks')selM=v;else if(k==='lumps')selL[lumpSide]=v;else selR.add(v)}
+  if(!fromSettings){if(k==='actions')selA=v;else if(k==='milks')selM=v;else if(k==='lumps')selL[lumpSide]=v;else pickAmt(v)}
   inp.value='';renderChips(k);renderFilter();
   if(!fromSettings){const row=document.querySelector(`.add[data-for="${k}"]`);if(row)row.hidden=true}
   if(fromSettings){renderSettings();const n=$('sAdd-'+k);if(n)n.focus()}
@@ -435,7 +437,7 @@ $('tempClear').onclick=()=>{$('temp').value='';updTemp()};
 $('endNow').onclick=()=>{$('endT').value=nowT();updDur()};
 for(const id of ['time','endT'])$(id).addEventListener('input',updDur);
 for(const id of ['date','time','endT'])$(id).addEventListener('click',e=>{try{e.target.showPicker()}catch(_){}});
-for(const [id,k] of [['newAction','actions'],['newReaction','reactions'],['newMilk','milks'],['newLump','lumps']])
+for(const [id,k] of [['newAction','actions'],['newAmount','amounts'],['newMilk','milks'],['newLump','lumps']])
   $(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addOpt(k)}});
 document.addEventListener('change',e=>{
   const c=e.target.closest('[data-ck]');if(!c)return;
@@ -472,7 +474,7 @@ $('form').addEventListener('submit',async e=>{
     const tv=$('temp').value.trim(),t=tv===''?null:parseFloat(tv);
     if(t!=null&&!(t>=30&&t<=45)){toast('請填 30–45 度之間的體溫');return}
     if(!selA&&t==null){toast('請選一個動作或填體溫');return}
-    rec={...base,kind:'act',action:selA,temp:t==null?null:Math.round(t*10)/10,reactions:opts.reactions.filter(r=>selR.has(r)).concat([...selR].filter(r=>!opts.reactions.includes(r)))};
+    rec={...base,kind:'act',action:selA,temp:t==null?null:Math.round(t*10)/10,reactions:[...selR]};
   }
   if(!rec.date||!rec.time){toast('請填日期和時間');return}
   $('save').disabled=true;const ok=await saveLog(rec);$('save').disabled=readOnly;
@@ -484,7 +486,7 @@ $('fClear').onclick=()=>{$('fAction').value='';$('fDate').value='';onFilter()};
 $('copy').addEventListener('click',async()=>{
   const rows=[...logs].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   const q=s=>{s=String(s??'');return /[\t\n"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  const H=['日期','時間','結束','類型','動作／奶','反應／硬塊','ml','左ml','右ml','分鐘','體溫','備註'];
+  const H=['日期','時間','結束','類型','動作／奶','份量／硬塊','ml','左ml','右ml','分鐘','體溫','備註'];
   const row=l=>l.kind==='pump'?[l.date,l.time,l.end,'擠母奶','',(l.lumpL||l.lumpR)?[l.lumpL&&'左:'+l.lumpL,l.lumpR&&'右:'+l.lumpR].filter(Boolean).join(' '):l.lump,(l.left||0)+(l.right||0),l.left,l.right,durMin(l.time,l.end)??'','',l.note]
     :l.kind==='feed'?[l.date,l.time,'','喝奶',l.milk,'',l.ml,'','',l.mins??'','',l.note]
     :[l.date,l.time,'','動作',l.action,(l.reactions||[]).join('、'),'','','','',l.temp>0?fmtT(l.temp):'',l.note];
