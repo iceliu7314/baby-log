@@ -167,9 +167,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .curve .feedln{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:4 4;pointer-events:none}
 .fkey{display:inline-block;height:14px;border-left:2px dashed var(--mute);margin:0 7px 0 2px;vertical-align:-2px}
 .phd{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute)}.phd>:first-child{flex:1;min-width:0}.pinf{flex:none;display:grid;gap:3px;align-content:start;text-align:right;white-space:nowrap}.pinf b{color:var(--ink);margin-left:3px}.phd .pn{color:var(--ink);margin-left:4px;white-space:nowrap}
-.keys{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:6px;font-size:13px}.keys span{white-space:nowrap}
-.kdot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--acc);margin-right:6px;vertical-align:-1px}
-.kring{margin:0 9px 0 4px;box-shadow:0 0 0 2px var(--soft),0 0 0 4px var(--ink)}
+.keys{margin-top:6px;font-size:13px;white-space:nowrap}
 .curve .ring{fill:none;stroke:var(--ink);stroke-width:2;pointer-events:none}
 .curve text.lv{text-anchor:start}
 .cmp{background:var(--soft);border-radius:16px;padding:14px;margin:14px 0 0}
@@ -534,7 +532,7 @@ function pooChart(td,name){
   // 虛線是當天喝奶的時間；喝奶後多久用便便之前最近的一次（可能是前一天），超過 12 小時當作漏記
   const ft=[...new Set(td.filter(l=>l.kind==='feed'&&l.time).map(l=>l.time))].sort(),fb=logs.filter(l=>l.kind==='feed'&&l.date&&l.time).map(stamp).filter(x=>x<=t),fg=fb.length?(t-Math.max(...fb))/60000:-1;
   const nm=i=>i<0?'未填':am[i],say=l=>t12(...l.time.split(':').map(Number)).replace(/<[^>]*>/g,'')+' '+nm(lv(l));
-  return `<div class="chart" id="pooT"><div class="phd"><div><div>${name}便便時間 <b class="pn">${a.length} 次</b></div><div class="keys"><span><i class="kdot"></i>便便</span>${ft.length?'<span><i class="fkey"></i>喝奶時間</span>':''}<span><i class="kdot kring"></i>目前選的</span></div></div>
+  return `<div class="chart" id="pooT"><div class="phd"><div><div>${name}便便時間 <b class="pn">${a.length} 次</b></div>${ft.length?'<div class="keys"><i class="fkey"></i>喝奶時間</div>':''}</div>
     <div class="pinf"><div>${sel!==P[P.length-1]?`第 ${P.indexOf(sel)+1} 次`:name==='今天'?'最近一次':'最後一次'} <b>${esc(say(sel.l))}</b></div>${pv.length?'<span>和前一次隔 '+longDur((t-Math.max(...pv))/60000)+'</span>':''}${fg<0||fg>720?'':'<span>'+(fg?'喝奶後 '+fmtDur(fg):'和喝奶同時間')+'</span>'}</div></div>
     <div class="curve"><svg id="pooSvg" width="${f(W)}" height="${bot+24}" role="img" aria-label="${esc(name+'便便時間：'+a.map(say).join('、')+(ft.length?'；喝奶時間：'+ft.join('、'):''))}">${ft.map(x=>{const [h,m]=x.split(':').map(Number),k=f(X(h*60+m));return `<line class="feedln" x1="${k}" x2="${k}" y1="6" y2="${bot}"/>`}).join('')}${rows.map(i=>`<line class="base" x1="${L}" x2="${f(W)}" y1="${Y(i)}" y2="${Y(i)}" opacity=".5"/><text class="lv" x="0" y="${Y(i)+4}">${esc(nm(i))}</text>`).join('')}
     <line class="base" x1="${L}" x2="${f(W)}" y1="${bot}" y2="${bot}"/>${['凌晨12','上午6','中午12','下午6','晚上12'].map((x,i)=>`<text x="${f(X(i*360))}" y="${bot+18}"${i===4?' style="text-anchor:end"':i?'':' style="text-anchor:start"'}>${x}</text>`).join('')}
