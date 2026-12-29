@@ -171,7 +171,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .curve .ring{fill:none;stroke:var(--ink);stroke-width:2;pointer-events:none}
 .curve text.lv{text-anchor:start}
 .cmp{background:var(--soft);border-radius:16px;padding:14px;margin:14px 0 0}
-.cmp h2{font-size:18px;margin:0 0 2px}
+.cmp h2,.chart h2{font-size:18px;margin:0 0 2px;color:var(--ink)}.chart .rd h2{align-self:baseline}.phd .pn{font-size:14px}
 .cmp .df{margin:0 0 10px;font-size:15px}
 .cmp .g{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
 .cmp .bar{display:flex;gap:2px;height:16px}
@@ -497,10 +497,10 @@ function chartHtml(id,title,days,vals,unit,extra){
     <div class="plot" role="img" aria-label="${esc(title)}，每日數字請看下方表格"><span class="mx">${mx} ${unit}</span>${days.map((d,j)=>`<span class="c${d===t?' now':''}${j===i?' sel':''}" data-day="${d}"><i style="height:${vals[j]/mx*100}%"></i></span>`).join('')}</div>${xs}</div>`;
 }
 // 今天每次喝奶的時間點，右邊是和前一次的間隔（第一次會和前一天最後一次比）
-function feedTimes(tf,name){
+function feedTimes(tf){
   const a=tf.filter(l=>l.time).sort((x,y)=>x.time.localeCompare(y.time));if(!a.length)return '';
   const all=logs.filter(l=>l.kind==='feed'&&l.date&&l.time).map(stamp);
-  return `<div class="chart"><div class="rd"><span>${name}喝奶時間</span><span>和前一次的間隔</span></div><div class="ft">${a.map(l=>{const t=stamp(l),p=Math.max(...all.filter(x=>x<t)),g=(t-p)/60000;
+  return `<div class="chart"><div class="rd"><h2>喝奶時間</h2><span>和前一次的間隔</span></div><div class="ft">${a.map(l=>{const t=stamp(l),p=Math.max(...all.filter(x=>x<t)),g=(t-p)/60000;
     return `<b>${t12(...l.time.split(':').map(Number))}</b><span>${l.milk?esc(l.milk)+' ':''}${esc(l.ml||0)} ml</span><small>${g<=720?fmtDur(g):''}</small>`}).join('')}</div></div>`;
 }
 // 便便時間：最近一次便便，和看的那天的散佈圖（隔好幾天的間隔也照實顯示）
@@ -532,7 +532,7 @@ function pooChart(td,name){
   // 虛線是當天喝奶的時間；喝奶後多久用便便之前最近的一次（可能是前一天），超過 12 小時當作漏記
   const ft=[...new Set(td.filter(l=>l.kind==='feed'&&l.time).map(l=>l.time))].sort(),fb=logs.filter(l=>l.kind==='feed'&&l.date&&l.time).map(stamp).filter(x=>x<=t),fg=fb.length?(t-Math.max(...fb))/60000:-1;
   const nm=i=>i<0?'未填':am[i],say=l=>t12(...l.time.split(':').map(Number)).replace(/<[^>]*>/g,'')+' '+nm(lv(l));
-  return `<div class="chart" id="pooT"><div class="phd"><div><div>${name}便便時間 <b class="pn">${a.length} 次</b></div>${ft.length?'<div class="keys"><i class="fkey"></i>喝奶時間</div>':''}</div>
+  return `<div class="chart" id="pooT"><div class="phd"><div><h2>便便時間 <b class="pn">${a.length} 次</b></h2>${ft.length?'<div class="keys"><i class="fkey"></i>喝奶時間</div>':''}</div>
     <div class="pinf"><div>${sel!==P[P.length-1]?`第 ${P.indexOf(sel)+1} 次`:name==='今天'?'最近一次':'最後一次'} <b>${esc(say(sel.l))}</b></div>${pv.length?'<span>和前一次隔 '+longDur((t-Math.max(...pv))/60000)+'</span>':''}${fg<0||fg>720?'':'<span>'+(fg?'喝奶後 '+fmtDur(fg):'和喝奶同時間')+'</span>'}</div></div>
     <div class="curve"><svg id="pooSvg" width="${f(W)}" height="${bot+24}" role="img" aria-label="${esc(name+'便便時間：'+a.map(say).join('、')+(ft.length?'；喝奶時間：'+ft.join('、'):''))}">${ft.map(x=>{const [h,m]=x.split(':').map(Number),k=f(X(h*60+m));return `<line class="feedln" x1="${k}" x2="${k}" y1="6" y2="${bot}"/>`}).join('')}${rows.map(i=>`<line class="base" x1="${L}" x2="${f(W)}" y1="${Y(i)}" y2="${Y(i)}" opacity=".5"/><text class="lv" x="0" y="${Y(i)+4}">${esc(nm(i))}</text>`).join('')}
     <line class="base" x1="${L}" x2="${f(W)}" y1="${bot}" y2="${bot}"/>${['凌晨12','上午6','中午12','下午6','晚上12'].map((x,i)=>`<text x="${f(X(i*360))}" y="${bot+18}"${i===4?' style="text-anchor:end"':i?'':' style="text-anchor:start"'}>${x}</text>`).join('')}
@@ -569,7 +569,7 @@ function renderStats(){
   const avg=v=>nd?num1(v/nd):'—';
   const td=logs.filter(l=>l.date===D),tf=feedsOf(td),lt=tf.map(l=>l.time||'').sort().pop(),pf=feedsOf(past);
   const tile=(k,v,u,d,id)=>`<div class="tile"><div class="k">${k}</div><div class="v"${id?` id="${id}"`:''}>${v}${u?`<small>${u}</small>`:''}</div>${d?`<div class="d">${d}</div>`:''}</div>`;
-  let h=`${D!==t&&!td.length?'<p class="hint">這天沒有紀錄。</p>':''}<div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${D===t?tile('上次喝奶',lastTxt(),'',`<span id="sinceFeed">${sinceTxt()}</span>`,'lastFeedAt'):tile('最後一次喝奶',lt?t12(...lt.split(':').map(Number)):'—')}${tile('便便',act(td,'便便').length,'次',D===t&&lastPoo()?`<span id="sincePoo">${lastPoo()}</span>`:'')}${tile('尿尿',act(td,'尿尿').length,'次')}</div>${feedTimes(tf,D===t?'今天':D===yd?'昨天':md(D)+' ')}${pooChart(td,D===t?'今天':D===yd?'昨天':md(D)+' ')}${D===t?'<section class="cmp" id="cmp" hidden></section>':''}
+  let h=`${D!==t&&!td.length?'<p class="hint">這天沒有紀錄。</p>':''}<div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${D===t?tile('上次喝奶',lastTxt(),'',`<span id="sinceFeed">${sinceTxt()}</span>`,'lastFeedAt'):tile('最後一次喝奶',lt?t12(...lt.split(':').map(Number)):'—')}${tile('便便',act(td,'便便').length,'次',D===t&&lastPoo()?`<span id="sincePoo">${lastPoo()}</span>`:'')}${tile('尿尿',act(td,'尿尿').length,'次')}</div>${feedTimes(tf)}${pooChart(td,D===t?'今天':D===yd?'昨天':md(D)+' ')}${D===t?'<section class="cmp" id="cmp" hidden></section>':''}
   <h2>最近幾天</h2><div class="seg" role="group" aria-label="分析天數">${[7,14,30].map(n=>`<button type="button" data-sn="${n}" aria-pressed="${n===statN}">${n} 天</button>`).join('')}</div>
   <p class="hint">${nd?`平均以有紀錄的 ${nd} 天計算，不含今天。`:'明天起會開始計算每日平均。'}點圖上的日子可以看那天的數字。</p>`;
   const fs=feedsOf(inR);
