@@ -495,6 +495,20 @@ function feedTimes(tf,name){
   return `<div class="chart"><div class="rd"><span>${name}喝奶時間</span><span>和前一次的間隔</span></div><div class="ft">${a.map(l=>{const t=stamp(l),p=Math.max(...all.filter(x=>x<t)),g=(t-p)/60000;
     return `<b>${t12(...l.time.split(':').map(Number))}</b><span>${l.milk?esc(l.milk)+' ':''}${esc(l.ml||0)} ml</span><small>${g<=720?fmtDur(g):''}</small>`}).join('')}</div></div>`;
 }
+// 便便時間：最近一次便便，和看的那天每一次的時間、份量、間隔（隔好幾天也照實顯示）
+const isPoo=l=>l.kind==='act'&&l.action==='便便'&&l.date&&l.time;
+const longDur=m=>{m=Math.round(m);return m<1440?fmtDur(m):Math.floor(m/1440)+' 天'+(Math.floor(m%1440/60)?' '+Math.floor(m%1440/60)+' 小時':'')};
+function lastPoo(){
+  const now=Date.now(),a=logs.filter(isPoo).map(stamp).filter(t=>t<=now);if(!a.length)return '';
+  const t=Math.max(...a),x=new Date(t),d=dayStr(x),n=new Date();
+  return `上次 ${d===today()?'':(d===dayStr(new Date(n.getFullYear(),n.getMonth(),n.getDate()-1))?'昨天':md(d))+' '}${x.getHours()<12?'上午':'下午'} ${x.getHours()%12||12}:${pad(x.getMinutes())}<br>時長 ${longDur(Math.floor((now-t)/60000))}`;
+}
+function pooTimes(td,name){
+  const a=td.filter(isPoo).sort((x,y)=>x.time.localeCompare(y.time));if(!a.length)return '';
+  const all=logs.filter(isPoo).map(stamp);
+  return `<div class="chart" id="pooT"><div class="rd"><span>${name}便便時間</span><span>和前一次的間隔</span></div><div class="ft">${a.map(l=>{const t=stamp(l),p=all.filter(x=>x<t);
+    return `<b>${t12(...l.time.split(':').map(Number))}</b><span>${esc((l.reactions||[]).join('、'))}</span><small>${p.length?longDur((t-Math.max(...p))/60000):''}</small>`}).join('')}</div></div>`;
+}
 // 每天奶量的曲線圖：每一點都標數字；沒有紀錄的日子留空不連線；今天還沒過完所以用虛線。天數多時可以左右滑
 function curveHtml(title,days,vals,cnt,unit){
   const t=today(),n=days.length,w0=($('stats').clientWidth||innerWidth-32)-28,W=Math.max(w0,n*27),H=176,top=28,bot=146,step=W/n,mx=niceMax(Math.max(1,...vals));
@@ -526,7 +540,7 @@ function renderStats(){
   const avg=v=>nd?num1(v/nd):'—';
   const td=logs.filter(l=>l.date===D),tf=feedsOf(td),lt=tf.map(l=>l.time||'').sort().pop(),pf=feedsOf(past);
   const tile=(k,v,u,d,id)=>`<div class="tile"><div class="k">${k}</div><div class="v"${id?` id="${id}"`:''}>${v}${u?`<small>${u}</small>`:''}</div>${d?`<div class="d">${d}</div>`:''}</div>`;
-  let h=`${D!==t&&!td.length?'<p class="hint">這天沒有紀錄。</p>':''}<div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${D===t?tile('上次喝奶',lastTxt(),'',`<span id="sinceFeed">${sinceTxt()}</span>`,'lastFeedAt'):tile('最後一次喝奶',lt?t12(...lt.split(':').map(Number)):'—')}${tile('便便',act(td,'便便').length,'次')}${tile('尿尿',act(td,'尿尿').length,'次')}</div>${feedTimes(tf,D===t?'今天':D===yd?'昨天':md(D)+' ')}${D===t?'<section class="cmp" id="cmp" hidden></section>':''}
+  let h=`${D!==t&&!td.length?'<p class="hint">這天沒有紀錄。</p>':''}<div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${D===t?tile('上次喝奶',lastTxt(),'',`<span id="sinceFeed">${sinceTxt()}</span>`,'lastFeedAt'):tile('最後一次喝奶',lt?t12(...lt.split(':').map(Number)):'—')}${tile('便便',act(td,'便便').length,'次',D===t&&lastPoo()?`<span id="sincePoo">${lastPoo()}</span>`:'')}${tile('尿尿',act(td,'尿尿').length,'次')}</div>${feedTimes(tf,D===t?'今天':D===yd?'昨天':md(D)+' ')}${D===t?'<section class="cmp" id="cmp" hidden></section>':''}${pooTimes(td,D===t?'今天':D===yd?'昨天':md(D)+' ')}
   <h2>最近幾天</h2><div class="seg" role="group" aria-label="分析天數">${[7,14,30].map(n=>`<button type="button" data-sn="${n}" aria-pressed="${n===statN}">${n} 天</button>`).join('')}</div>
   <p class="hint">${nd?`平均以有紀錄的 ${nd} 天計算，不含今天。`:'明天起會開始計算每日平均。'}點圖上的日子可以看那天的數字。</p>`;
   const fs=feedsOf(inR);
@@ -572,7 +586,7 @@ setLogTab('stats');
 const moveDay=n=>{const [y,m,d]=(statDay||today()).split('-').map(Number);statDay=dayStr(new Date(y,m-1,d+n));renderStats()};
 $('dayPrev').onclick=()=>moveDay(-1);$('dayNext').onclick=()=>moveDay(1);$('dayNow').onclick=()=>{statDay='';renderStats()};
 $('dayPick').onchange=()=>{statDay=$('dayPick').value;renderStats()};
-setInterval(()=>{if(!$('viewLog').hidden)renderCmp();const e=$('sinceFeed');if(e&&logTab==='stats'){e.textContent=sinceTxt();$('lastFeedAt').innerHTML=lastTxt()}},30000);
+setInterval(()=>{if(!$('viewLog').hidden)renderCmp();const e=$('sinceFeed');if(e&&logTab==='stats'){e.textContent=sinceTxt();$('lastFeedAt').innerHTML=lastTxt()}const p=$('sincePoo');if(p&&logTab==='stats')p.innerHTML=lastPoo()},30000);
 
 // ---------- storage ops ----------
 async function saveOpts(){
