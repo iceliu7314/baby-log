@@ -48,7 +48,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .chip:active{transform:scale(.95)}
 .top{display:flex;align-items:center;gap:12px}
 .top .link{margin-left:auto}
-.logbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;width:72px;height:72px;padding:0;border:2px solid var(--acc);border-radius:16px;background:var(--bg);color:var(--acc);font:inherit;font-size:20px;line-height:1.25;font-weight:700;cursor:pointer;white-space:nowrap}
+.logbtn{text-align:center;flex:none;width:72px;height:72px;padding:0;border:2px solid var(--acc);border-radius:16px;background:var(--bg);color:var(--acc);font:inherit;font-size:20px;line-height:1.25;font-weight:700;cursor:pointer;white-space:nowrap}
 .logbtn:active{background:var(--soft)}
 .log{margin-top:8px!important}
 @media(max-width:420px){h1{font-size:26px}.top{gap:8px}.top .link{flex:none}}
@@ -185,7 +185,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 <body>
 <main>
 <div id="viewMain">
-<div class="top"><h1>寶寶日常紀錄</h1><button type="button" class="logbtn" id="toLog">紀錄</button><button type="button" class="link" id="toOpts">選項設定</button></div>
+<div class="top"><h1>寶寶日常紀錄</h1><button type="button" class="logbtn" id="toLog" aria-label="紀錄分析">紀錄<br>分析</button><button type="button" class="link" id="toOpts">選項設定</button></div>
 <p class="sub"><span class="status" id="status">連線中…</span> <button type="button" class="link" id="gLogout" hidden style="padding:0;font-size:13px">登出</button></p>
 <div class="card gate" id="gate" hidden>
   <p class="hint" id="gMsg" hidden style="margin:0 0 12px;color:var(--acc)"></p>
