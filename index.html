@@ -136,6 +136,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .dayt{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:16px 0 4px}.stat .dayt h2{margin:0}.dayp{display:flex;gap:8px;margin-bottom:8px}.dayp input{flex:1;min-width:0;text-align:center}.dayp .btn{flex:none;width:52px;min-height:46px;padding:0;font-size:24px;line-height:1}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .tile{background:var(--soft);border-radius:16px;padding:12px 14px}
+.tile.wide{grid-column:1/-1}
 .tile .k{font-size:14px;color:var(--mute)}
 .tile .v{font-size:24px;font-weight:700;line-height:1.3}
 .tile .v small{font-size:14px;font-weight:500;color:var(--mute);margin-left:3px}
@@ -533,7 +534,7 @@ function renderStats(){
   if(fs.length){
     const ts=fs.filter(l=>l.time).map(stamp).sort((a,b)=>a-b),gaps=[];
     for(let i=1;i<ts.length;i++){const g=(ts[i]-ts[i-1])/60000;if(g>0&&g<=720)gaps.push(g)}   // 超過 12 小時當作漏記
-    h+=`<h2>喝奶</h2><div class="tiles">${tile('平均每天',nd?Math.round(ml(pf)/nd):'—','ml',nd?avg(pf.length)+' 次':'')}${tile('平均每次',Math.round(ml(fs)/fs.length),'ml',gaps.length?'間隔約 '+fmtDur(gaps.reduce((a,b)=>a+b,0)/gaps.length):'')}</div>`
+    h+=`<h2>喝奶</h2><div class="tiles">${tile('平均每天',nd?Math.round(ml(pf)/nd):'—','ml',nd?avg(pf.length)+' 次':'')}${tile('平均每次',Math.round(ml(fs)/fs.length),'ml')}${tile('平均間隔時間',gaps.length?fmtDur(gaps.reduce((a,b)=>a+b,0)/gaps.length):'—','',gaps.length?'兩次喝奶之間，超過 12 小時的不算':'至少要有兩次喝奶才能計算').replace('"tile"','"tile wide"')}</div>`
       +curveHtml('每天奶量',days,days.map(d=>ml(feedsOf(by(d)))),days.map(d=>feedsOf(by(d)).length),'ml');
   }
   const pp=act(inR,'便便'),pe=act(inR,'尿尿');
