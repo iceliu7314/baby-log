@@ -185,7 +185,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 <body>
 <main>
 <div id="viewMain">
-<div class="top"><h1>寶寶日常紀錄</h1><button type="button" class="logbtn" id="toLog" aria-label="紀錄分析">紀錄<br>分析</button><button type="button" class="link" id="toOpts">選項設定</button></div>
+<div class="top"><h1>寶寶日常紀錄</h1><button type="button" class="logbtn" id="toLog" aria-label="紀錄分析">紀錄<br>分析</button><button type="button" class="link" id="toOpts">設定</button></div>
 <p class="sub"><span class="status" id="status">連線中…</span> <button type="button" class="link" id="gLogout" hidden style="padding:0;font-size:13px">登出</button></p>
 <div class="card gate" id="gate" hidden>
   <p class="hint" id="gMsg" hidden style="margin:0 0 12px;color:var(--acc)"></p>
@@ -279,7 +279,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 </div>
 
 <div id="viewOpts" hidden>
-<div class="top"><h1>選項設定</h1><button type="button" class="link" id="backMain">← 回填寫</button></div>
+<div class="top"><h1>設定</h1><button type="button" class="link" id="backMain">← 回填寫</button></div>
 <p class="sub">有勾的選項才會出現在紀錄表單上。取消勾選或刪除，不會影響已經存好的紀錄。</p>
 <div class="sec" style="margin-top:0"><h2>要記錄的功能 <span class="status">有勾的才會出現在填寫頁</span></h2></div>
 <div class="kinds" id="kinds"></div>
@@ -368,7 +368,7 @@ const ask=(msg,yes='刪除')=>new Promise(res=>{$('dlgMsg').textContent=msg;$('d
 const numSort=a=>[...a].sort((x,y)=>(+x)-(+y));
 function renderPresets(){
   const on=k=>numSort(opts[k].filter(v=>isOn(k,v)));
-  $('feedMlBox').innerHTML=on('feedMl').map(v=>`<button type="button" class="chip" data-set="${esc(v)}">${esc(v)}</button>`).join('')||'<span class="status">到「選項設定」新增快速選擇</span>';
+  $('feedMlBox').innerHTML=on('feedMl').map(v=>`<button type="button" class="chip" data-set="${esc(v)}">${esc(v)}</button>`).join('')||'<span class="status">到「設定」新增快速選擇</span>';
   for(const p of document.querySelectorAll('[data-pside]'))
     p.innerHTML=on('pumpMl').map(v=>`<button type="button" class="chip" data-ps="${p.dataset.pside}" data-v="${esc(v)}">${esc(v)}</button>`).join('');
 }
