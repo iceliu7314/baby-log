@@ -164,7 +164,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .hb b{font-variant-numeric:tabular-nums}
 .ft{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 14px;align-items:baseline;margin-top:8px;font-size:15px}
 .ft b{font-size:18px;font-variant-numeric:tabular-nums}.ft b .ap{font-weight:500;margin-right:4px}.ft span{overflow-wrap:anywhere}.ft small{font-size:13px;color:var(--mute);text-align:right}
-.cmp{background:var(--soft);border-radius:16px;padding:14px;margin:0 0 14px}
+.cmp{background:var(--soft);border-radius:16px;padding:14px;margin:14px 0 0}
 .cmp h2{font-size:18px;margin:0 0 2px}
 .cmp .df{margin:0 0 10px;font-size:15px}
 .cmp .g{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
@@ -264,7 +264,6 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 <div class="top"><h1>紀錄</h1><button type="button" class="link" id="backFromLog">← 回填寫</button></div>
 <p class="sub"><button type="button" class="link" id="copy" style="padding:0">複製成表格</button></p>
 <div class="bbar" role="group" aria-label="選擇寶寶" hidden></div>
-<section class="cmp" id="cmp" hidden></section>
 <div class="seg" role="group" aria-label="紀錄檢視"><button type="button" data-ltab="stats" aria-pressed="true">分析</button><button type="button" data-ltab="list" aria-pressed="false">列表</button></div>
 <section class="stat" id="stats" hidden><div id="dayHd"><div class="dayt"><h2 id="dayName">今天</h2><button type="button" class="link" id="dayNow" hidden>回到今天</button></div><div class="dayp"><button type="button" class="btn ghost" id="dayPrev" aria-label="前一天">‹</button><input type="date" id="dayPick" aria-label="選擇要看的日期"><button type="button" class="btn ghost" id="dayNext" aria-label="後一天">›</button></div></div><div id="statsBody"></div></section>
 <section class="log" id="logSec" style="padding-top:8px">
@@ -409,7 +408,7 @@ function renderFilter(){
 }
 const match=(l,fa)=>!fa||(fa==='__temp'?l.temp>0:fa.startsWith('__')?l.kind===fa.slice(2):l.kind==='act'&&l.action===fa);
 function renderList(){
-  renderCmp();if(logTab==='stats')renderStats();
+  if(logTab==='stats')renderStats();
   const fa=$('fAction').value,fd=$('fDate').value;
   if(fd&&fd<SINCE&&!allLogs&&mode==='db'&&db&&db.fb)loadAll();
   const rows=logs.filter(l=>match(l,fa)&&(!fd||l.date===fd))
@@ -472,7 +471,7 @@ const lastTxt=()=>{const t=lastFeed();if(t==null)return '—';const x=new Date(t
   return t12(x.getHours(),x.getMinutes())+(d===today()?'':`<small>${d===dayStr(new Date(n.getFullYear(),n.getMonth(),n.getDate()-1))?'昨天':md(d)}</small>`)};
 // 今天和前兩天的喝奶量：用「同一時間為止」比才公平，整天總量另外標
 function renderCmp(){
-  const n=new Date(),now=nowT(),box=$('cmp');
+  const n=new Date(),now=nowT(),box=$('cmp');if(!box)return;   // 只有「分析」看今天時才有這一塊
   const D=['今天','昨天','前天'].map((name,i)=>{const d=dayStr(new Date(n.getFullYear(),n.getMonth(),n.getDate()-i)),f=logs.filter(l=>l.kind==='feed'&&l.date===d);
     const sum=a=>a.reduce((s,l)=>s+(l.ml||0),0),all=sum(f);return{name,cnt:f.length,all,cut:i?sum(f.filter(l=>l.time<=now)):all}});
   box.hidden=!D.some(d=>d.cnt);if(box.hidden)return;
@@ -527,7 +526,7 @@ function renderStats(){
   const avg=v=>nd?num1(v/nd):'—';
   const td=logs.filter(l=>l.date===D),tf=feedsOf(td),lt=tf.map(l=>l.time||'').sort().pop(),pf=feedsOf(past);
   const tile=(k,v,u,d,id)=>`<div class="tile"><div class="k">${k}</div><div class="v"${id?` id="${id}"`:''}>${v}${u?`<small>${u}</small>`:''}</div>${d?`<div class="d">${d}</div>`:''}</div>`;
-  let h=`${D!==t&&!td.length?'<p class="hint">這天沒有紀錄。</p>':''}<div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${D===t?tile('上次喝奶',lastTxt(),'',`<span id="sinceFeed">${sinceTxt()}</span>`,'lastFeedAt'):tile('最後一次喝奶',lt?t12(...lt.split(':').map(Number)):'—')}${tile('便便',act(td,'便便').length,'次')}${tile('尿尿',act(td,'尿尿').length,'次')}</div>${feedTimes(tf,D===t?'今天':D===yd?'昨天':md(D)+' ')}
+  let h=`${D!==t&&!td.length?'<p class="hint">這天沒有紀錄。</p>':''}<div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${D===t?tile('上次喝奶',lastTxt(),'',`<span id="sinceFeed">${sinceTxt()}</span>`,'lastFeedAt'):tile('最後一次喝奶',lt?t12(...lt.split(':').map(Number)):'—')}${tile('便便',act(td,'便便').length,'次')}${tile('尿尿',act(td,'尿尿').length,'次')}</div>${feedTimes(tf,D===t?'今天':D===yd?'昨天':md(D)+' ')}${D===t?'<section class="cmp" id="cmp" hidden></section>':''}
   <h2>最近幾天</h2><div class="seg" role="group" aria-label="分析天數">${[7,14,30].map(n=>`<button type="button" data-sn="${n}" aria-pressed="${n===statN}">${n} 天</button>`).join('')}</div>
   <p class="hint">${nd?`平均以有紀錄的 ${nd} 天計算，不含今天。`:'明天起會開始計算每日平均。'}點圖上的日子可以看那天的數字。</p>`;
   const fs=feedsOf(inR);
@@ -558,7 +557,7 @@ function renderStats(){
   if(ol.length)h+=`<h2>其他動作</h2><div class="tbl"><table><tr><th>動作</th><th>次數</th><th>最近一次</th></tr>${ol.map(([a,o])=>`<tr><td>${esc(a)}</td><td>${o.n}</td><td>${md(o.last)} ${esc(o.last.slice(10))}</td></tr>`).join('')}</table></div>`;
   h+=`<details id="statDet"${statOpen?' open':''}><summary>每日數字表格</summary><div class="tbl"><table><tr><th>日期</th><th>喝奶</th><th>奶量</th><th>便便</th><th>尿尿</th><th>擠奶</th></tr>${[...days].reverse().map(d=>{const a=by(d),f=feedsOf(a);return `<tr><td>${d===t?'今天':md(d)}</td><td>${f.length}</td><td>${ml(f)}</td><td>${act(a,'便便').length}</td><td>${act(a,'尿尿').length}</td><td>${pumpMl(a)}</td></tr>`}).join('')}</table></div><p class="hint">奶量、擠奶的單位是 ml，其他是次數。</p></details>`;
   const oc=box.querySelector('.curve');if(oc&&curveAt!=null)curveAt=oc.scrollLeft;
-  box.innerHTML=h;
+  box.innerHTML=h;renderCmp();
   const cv=box.querySelector('.curve');if(cv){cv.scrollLeft=curveAt??cv.scrollWidth;curveAt=cv.scrollLeft}
   $('statDet').ontoggle=e=>{statOpen=e.target.open};
 }
