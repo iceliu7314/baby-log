@@ -315,13 +315,14 @@ const nowT=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes
 const WD='日一二三四五六';
 const dayLabel=s=>{const [y,m,d]=s.split('-').map(Number);const w=new Date(y,m-1,d).getDay();const t=today();return (s===t?'今天 · ':'')+m+'月'+d+'日（'+WD[w]+'）'};
 
-const DEF={actions:['便便','尿尿','翻身','抬頭','抓握','踢腿','揉眼睛','打哈欠','伸懶腰','微笑'],amounts:['微量','一般','炸裂'],milks:['母奶','能恩'],lumps:['無硬塊','輕微硬塊','明顯硬塊','脹痛'],
-  feedMl:['60','80','90','120','150','180'],pumpMl:['60','100','150'],feedMins:['5','10','15','20','30']};
+// 新寶寶的預設選項：照寶貝敏敏 2026-12-29 在雲端的設定和順序
+const DEF={actions:['便便','尿尿','翻身','抓握','踢腿','揉眼睛','打哈欠','伸懶腰','微笑','洗澡','睡著','起床','溢奶'],amounts:['微量','一般','炸裂'],milks:['母奶','能恩','明治','亞培'],lumps:['無硬塊','輕微硬塊','明顯硬塊','脹痛'],
+  feedMl:['50','60','80','90','120','140','150','180'],pumpMl:['60','100','150'],feedMins:['5','10','15','20','30']};
 const KINDS={actions:'動作',amounts:'份量',milks:'奶的種類',feedMl:'喝奶量快速選擇（ml）',pumpMl:'擠奶量快速選擇（ml）',feedMins:'餵食時間（分鐘）',lumps:'硬塊感覺'};
 const NUMK=new Set(['feedMl','pumpMl','feedMins']);
 const GROUPS={act:['actions','amounts'],feed:['milks','feedMl','feedMins'],pump:['pumpMl','lumps']};
 let optTab='feed';
-const DEF_OFF={actions:['翻身','抬頭','抓握','踢腿','揉眼睛','打哈欠','伸懶腰','微笑'],feedMl:['60','90','120','150','180'],pumpMl:['60']};
+const DEF_OFF={actions:['翻身','抓握','踢腿','揉眼睛','打哈欠','伸懶腰','微笑'],milks:['能恩','亞培'],feedMl:['60','80','90','140','150','180'],feedMins:['5','10','15'],pumpMl:['60']};
 const defOpts=()=>{const r={off:{}};for(const k in KINDS){r[k]=[...DEF[k]];r.off[k]=[...(DEF_OFF[k]||[])]}return r};
 let opts=defOpts();
 // 雲端版預設只讀最近 3 個月，省讀取次數；要看更早的再載入全部
