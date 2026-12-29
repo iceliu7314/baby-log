@@ -56,6 +56,12 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .optlist li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:0 4px 0 14px}
 .optlist li:last-child{border-bottom:0}
 .optlist label{flex:1;display:flex;align-items:center;gap:12px;min-height:50px;cursor:pointer;font-size:17px}
+.optlist li.has{padding-left:2px}
+.grip{flex:none;display:grid;place-items:center;width:44px;min-height:50px;margin-right:-8px;padding:0;background:none;border:0;border-radius:12px;color:var(--mute);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.grip svg{display:block;pointer-events:none}
+.optlist.sorting{user-select:none;-webkit-user-select:none}.optlist.sorting li{transition:transform .15s}
+.optlist.sorting li.lift{position:relative;z-index:1;transition:none;background:var(--soft);border-radius:14px;border-bottom-color:transparent;box-shadow:0 6px 20px #0003}.lift .grip{cursor:grabbing;color:var(--acc)}
+@media(prefers-reduced-motion:reduce){.optlist.sorting li{transition:none}}
 .optlist input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
 .kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
 .kinds label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 6px;background:var(--bg);border:1.5px solid var(--line);border-radius:16px;font-size:16px;font-weight:700;cursor:pointer;white-space:nowrap}
@@ -287,7 +293,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 
 <div id="viewOpts" hidden>
 <div class="top"><h1>設定</h1><button type="button" class="link" id="backMain">← 回填寫</button></div>
-<p class="sub">有勾的選項才會出現在紀錄表單上。取消勾選或刪除，不會影響已經存好的紀錄。</p>
+<p class="sub">有勾的選項才會出現在紀錄表單上。取消勾選或刪除，不會影響已經存好的紀錄。按住左邊的橫線上下拖曳，可以調整順序。</p>
 <div class="sec" style="margin-top:0"><h2>要記錄的功能 <span class="status">有勾的才會出現在填寫頁</span></h2></div>
 <div class="kinds" id="kinds"></div>
 <div class="seg" role="group" aria-label="設定分類"><button type="button" data-otab="feed" aria-pressed="true">喝奶</button><button type="button" data-otab="act" aria-pressed="false">動作</button><button type="button" data-otab="pump" aria-pressed="false">擠母奶</button><button type="button" data-otab="members" aria-pressed="false" id="otabMem" hidden>照顧人</button></div>
@@ -373,8 +379,10 @@ const ask=(msg,yes='刪除')=>new Promise(res=>{$('dlgMsg').textContent=msg;$('d
   $('dlgYes').onclick=()=>done(true);$('dlgNo').onclick=()=>done(false)});
 
 const numSort=a=>[...a].sort((x,y)=>(+x)-(+y));
+// 新數字：清單還是由小到大就插到對的位置，自己排過順序的就放最後
+const addNum=(a,v)=>a.every((x,i)=>!i||+a[i-1]<=+x)?numSort([...a,v]):[...a,v];
 function renderPresets(){
-  const on=k=>numSort(opts[k].filter(v=>isOn(k,v)));
+  const on=k=>opts[k].filter(v=>isOn(k,v));
   $('feedMlBox').innerHTML=on('feedMl').map(v=>`<button type="button" class="chip" data-set="${esc(v)}">${esc(v)}</button>`).join('')||'<span class="status">到「設定」新增快速選擇</span>';
   for(const p of document.querySelectorAll('[data-pside]'))
     p.innerHTML=on('pumpMl').map(v=>`<button type="button" class="chip" data-ps="${p.dataset.pside}" data-v="${esc(v)}">${esc(v)}</button>`).join('');
@@ -388,21 +396,23 @@ function renderLumps(){
 function renderChips(kind){
   if(kind==='lumps'){renderLumps();return}
   const box=$(kind);if(!box){renderPresets();return}
-  if(kind==='feedMins'){const v=opts.feedMins.filter(o=>isOn(kind,o));if(selT&&!v.includes(selT)){if(editId)v.push(selT);else selT=''}
-    box.innerHTML=numSort(v).map(o=>`<button type="button" class="chip" data-tm="${esc(o)}" aria-pressed="${selT===o}">${esc(o)}</button>`).join('')+`<button type="button" class="chip addchip" data-open="${kind}">＋ 新增</button>`;return}
+  if(kind==='feedMins'){let v=opts.feedMins.filter(o=>isOn(kind,o));if(selT&&!v.includes(selT)){if(editId)v=addNum(v,selT);else selT=''}
+    box.innerHTML=v.map(o=>`<button type="button" class="chip" data-tm="${esc(o)}" aria-pressed="${selT===o}">${esc(o)}</button>`).join('')+`<button type="button" class="chip addchip" data-open="${kind}">＋ 新增</button>`;return}
   box.innerHTML=opts[kind].map((o,i)=>{
     const on=kind==='actions'?selA===o:kind==='milks'?selM===o:kind==='lumps'?selL===o:selR.has(o);
     if(!on&&!isOn(kind,o))return '';
     return `<button type="button" class="chip" data-k="${kind}" data-i="${i}" aria-pressed="${on}">${esc(o)}</button>`}).join('')
     +`<button type="button" class="chip addchip" data-open="${kind}">＋ 新增</button>`;
 }
+let drag=null;   // 正在拖曳的選項；拖曳中先不重畫，放開再畫
 function renderSettings(){
+  if(drag)return;
   for(const b of document.querySelectorAll('[data-otab]'))b.setAttribute('aria-pressed',b.dataset.otab===optTab);
   if(optTab==='members'){renderMembers();return}
   $('optSecs').innerHTML=GROUPS[optTab].map(k=>{const name=KINDS[k],num=NUMK.has(k);
     const n=opts[k].filter(o=>isOn(k,o)).length;
     return `<div class="sec"><h2>${name} <span class="status">已勾 ${n} / ${opts[k].length}</span></h2></div>
-    <ul class="optlist">${opts[k].map((o,i)=>`<li><label><input type="checkbox" data-ck="${k}" data-i="${i}" ${isOn(k,o)?'checked':''}>${esc(o)}${num?(k==='feedMins'?' 分鐘':' ml'):''}</label><button type="button" class="del" data-rm="${k}" data-i="${i}">刪除</button></li>`).join('')||'<li><span class="hint">還沒有選項</span></li>'}</ul>
+    <ul class="optlist">${opts[k].map((o,i)=>`<li${opts[k].length>1?' class="has"':''}>${opts[k].length>1?`<button type="button" class="grip" data-grip="${k}" data-i="${i}" aria-label="${esc(o)}，第 ${i+1} 個，共 ${opts[k].length} 個，按上下鍵調整順序"><svg width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 2h16M1 7h16M1 12h16"/></svg></button>`:''}<label><input type="checkbox" data-ck="${k}" data-i="${i}" ${isOn(k,o)?'checked':''}>${esc(o)}${num?(k==='feedMins'?' 分鐘':' ml'):''}</label><button type="button" class="del" data-rm="${k}" data-i="${i}">刪除</button></li>`).join('')||'<li><span class="hint">還沒有選項</span></li>'}</ul>
     <div class="add"><input type="${num?'number':'text'}" ${num?'inputmode="numeric" min="1" max="999"':''} id="sAdd-${k}" placeholder="${num?(k==='feedMins'?'新增分鐘數，例如：25':'新增 ml，例如：120'):'新增'+name}" maxlength="20"><button type="button" class="btn" data-sadd="${k}">新增</button></div>`}).join('');
 }
 function route(force){const v=force||({'#options':'options','#records':'records'}[location.hash]||'main');
@@ -690,7 +700,7 @@ function addOpt(k,sInp){
   const inp=sInp||$({actions:'newAction',amounts:'newAmount',milks:'newMilk',lumps:'newLump',feedMins:'newMins'}[k]);let v=inp.value.trim();
   if(!v)return;
   if(NUMK.has(k)){const n=Math.round(+v),mx=k==='feedMins'?180:999;if(!(n>0&&n<=mx)){toast(`請輸入 1–${mx} 的數字`);return}v=String(n)}
-  if(!opts[k].includes(v)){opts[k].push(v);if(NUMK.has(k))opts[k]=numSort(opts[k])}
+  if(!opts[k].includes(v))opts[k]=NUMK.has(k)?addNum(opts[k],v):[...opts[k],v];
   opts.off[k]=opts.off[k].filter(x=>x!==v);   // 新增的選項自動勾選
   saveOpts();
   if(!fromSettings){if(k==='actions')selA=v;else if(k==='milks')selM=v;else if(k==='lumps')selL[lumpSide]=v;else if(k==='feedMins')selT=v;else pickAmt(v)}
@@ -698,6 +708,43 @@ function addOpt(k,sInp){
   if(!fromSettings){const row=document.querySelector(`.add[data-for="${k}"]`);if(row)row.hidden=true}
   if(fromSettings){renderSettings();const n=$('sAdd-'+k);if(n)n.focus()}
 }
+// ---------- 拖曳排序：只在同一個清單裡移動，拖不出去 ----------
+function moveOpt(k,v,to){
+  const a=opts[k].filter(x=>x!==v);if(a.length===opts[k].length)return;
+  a.splice(to,0,v);if(a.every((x,i)=>x===opts[k][i]))return;
+  opts[k]=a;saveOpts();renderChips(k);renderFilter();
+}
+function dragPlace(){
+  const d=drag,dy=d.dy=Math.max(d.min,Math.min(d.max,d.y-d.y0+scrollY-d.s0)),me=d.box[d.from];let to=d.from;
+  d.box.forEach((b,j)=>{if(j===d.from){d.li[j].style.transform=`translateY(${dy}px)`;return}
+    const mid=b.t+b.h/2,up=j>d.from&&me.t+me.h+dy>mid,dn=j<d.from&&me.t+dy<mid;
+    if(up)to++;if(dn)to--;d.li[j].style.transform=up?`translateY(${-me.h}px)`:dn?`translateY(${me.h}px)`:''});
+  d.to=to;
+}
+function dragTick(){
+  const d=drag;if(!d)return;
+  const s=d.y<80?(d.y-80)/6:d.y>innerHeight-80?(d.y-innerHeight+80)/6:0;   // 靠近畫面上下緣時自動捲動
+  if(s<0&&d.dy>d.min||s>0&&d.dy<d.max)scrollBy(0,Math.max(-12,Math.min(12,s)));
+  dragPlace();requestAnimationFrame(dragTick);
+}
+function dragEnd(ok){const d=drag;if(!d)return;if(ok)dragPlace();drag=null;if(ok)moveOpt(d.k,d.v,d.to);renderSettings()}
+$('optSecs').addEventListener('pointerdown',e=>{
+  const g=e.target.closest('[data-grip]');if(!g||drag||e.button)return;
+  const ul=g.closest('ul'),li=[...ul.children],from=+g.dataset.i,k=g.dataset.grip;
+  const box=li.map(x=>({t:x.offsetTop,h:x.offsetHeight})),me=box[from],z=box[box.length-1];
+  drag={id:e.pointerId,k,v:opts[k][from],li,box,from,to:from,y:e.clientY,y0:e.clientY,s0:scrollY,dy:0,min:box[0].t-me.t,max:z.t+z.h-me.t-me.h};
+  try{g.setPointerCapture(e.pointerId)}catch(_){}
+  ul.classList.add('sorting');li[from].classList.add('lift');dragTick();
+});
+addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id)drag.y=e.clientY});
+addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.id){drag.y=e.clientY;dragEnd(true)}});
+addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)dragEnd(false)});
+addEventListener('keydown',e=>{
+  if(drag){if(e.key==='Escape')dragEnd(false);return}
+  const g=e.target.closest?.('[data-grip]'),n=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;if(!g||!n)return;
+  e.preventDefault();const k=g.dataset.grip,to=+g.dataset.i+n;if(to<0||to>=opts[k].length)return;
+  moveOpt(k,opts[k][+g.dataset.i],to);renderSettings();document.querySelector(`[data-grip="${k}"][data-i="${to}"]`)?.focus();
+});
 for(const b of document.querySelectorAll('[data-otab]'))b.onclick=()=>{optTab=b.dataset.otab;renderSettings()};
 for(const id of ['mlL','mlR'])$(id).addEventListener('input',updTot);
 $('temp').addEventListener('input',updTemp);
