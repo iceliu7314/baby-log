@@ -164,6 +164,14 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .hb b{font-variant-numeric:tabular-nums}
 .ft{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 14px;align-items:baseline;margin-top:8px;font-size:15px}
 .ft b{font-size:18px;font-variant-numeric:tabular-nums}.ft b .ap{font-weight:500;margin-right:4px}.ft span{overflow-wrap:anywhere}.ft small{font-size:13px;color:var(--mute);text-align:right}
+.curve .feedln{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:4 4;pointer-events:none}
+.fkey{display:inline-block;height:14px;border-left:2px dashed var(--mute);margin:0 7px 0 2px;vertical-align:-2px}
+.phd{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute)}.phd>:first-child{flex:1;min-width:0}.pinf{flex:none;display:grid;gap:3px;align-content:start;text-align:right;white-space:nowrap}.pinf b{color:var(--ink);margin-left:3px}.phd .pn{color:var(--ink);margin-left:4px;white-space:nowrap}
+.keys{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:6px;font-size:13px}.keys span{white-space:nowrap}
+.kdot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--acc);margin-right:6px;vertical-align:-1px}
+.kring{margin:0 9px 0 4px;box-shadow:0 0 0 2px var(--soft),0 0 0 4px var(--ink)}
+.curve .ring{fill:none;stroke:var(--ink);stroke-width:2;pointer-events:none}
+.curve text.lv{text-anchor:start}
 .cmp{background:var(--soft);border-radius:16px;padding:14px;margin:14px 0 0}
 .cmp h2{font-size:18px;margin:0 0 2px}
 .cmp .df{margin:0 0 10px;font-size:15px}
@@ -237,6 +245,8 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
   <div class="sec"><h2>餵食時間 <span class="status">分鐘，選填</span></h2></div>
   <div class="chips" id="feedMins"></div>
   <div class="add" data-for="feedMins" hidden><input type="number" id="newMins" inputmode="numeric" min="1" max="180" placeholder="新增分鐘數，例如：25" aria-label="新增餵食時間（分鐘）"><button type="button" class="btn" data-add="feedMins">加入</button></div>
+  <div class="sec"><h2>拍嗝次數 <span class="status">選填</span></h2></div>
+  <div class="ml"><button type="button" class="pm" data-burp="-1" aria-label="拍嗝減 1 次">−</button><input type="number" id="burps" inputmode="numeric" min="0" max="99" placeholder="0" aria-label="拍嗝次數"><span class="u">次</span><button type="button" class="pm" data-burp="1" aria-label="拍嗝加 1 次">+</button></div>
   </div>
 
   <div id="actBox" hidden>
@@ -432,7 +442,7 @@ function renderList(){
       `</div><div class="acts">${readOnly?'':`<button data-ed="${esc(l.id)}">修改</button><button data-del="${esc(l.id)}">刪除</button>`}</div></div>`;
       continue}
     if(l.kind==='feed'){
-      html+=`<div class="ent feed"><div class="t">${esc(l.time)}</div><div><div class="a">喝奶 · ${esc(l.milk)} <span class="ml2">${esc(l.ml)} ml</span>${l.mins!=null?` <span class="ml2">· ${esc(l.mins)} 分鐘</span>`:''}</div>`+
+      html+=`<div class="ent feed"><div class="t">${esc(l.time)}</div><div><div class="a">喝奶 · ${esc(l.milk)} <span class="ml2">${esc(l.ml)} ml</span>${l.mins!=null?` <span class="ml2">· ${esc(l.mins)} 分鐘</span>`:''}${l.burps!=null?` <span class="ml2">· 拍嗝 ${esc(l.burps)} 次</span>`:''}</div>`+
       (l.note?`<div class="n">${esc(l.note)}</div>`:'')+
       `</div><div class="acts">${readOnly?'':`<button data-ed="${esc(l.id)}">修改</button><button data-del="${esc(l.id)}">刪除</button>`}</div></div>`;
       continue}
@@ -450,7 +460,7 @@ const renderAll=()=>{renderOpts();renderFilter();renderList()};
 function resetForm(){
   editId=null;selA='';selR=new Set();selL={L:'',R:''};
   if(!opts.milks.includes(selM))selM=opts.milks[0]||'';
-  $('date').value=openDate;$('time').value=openTime;$('note').value='';$('ml').value='';selT='15';$('temp').value='';updTemp();
+  $('date').value=openDate;$('time').value=openTime;$('note').value='';$('ml').value='';$('burps').value='';selT='15';$('temp').value='';updTemp();
   $('endT').value='';$('mlL').value='';$('mlR').value='';updTot();updDur();
   for(const r of document.querySelectorAll('.add[data-for]'))r.hidden=true;
   $('editbar').hidden=true;$('save').textContent=saveTxt();renderOpts();
@@ -495,7 +505,7 @@ function feedTimes(tf,name){
   return `<div class="chart"><div class="rd"><span>${name}喝奶時間</span><span>和前一次的間隔</span></div><div class="ft">${a.map(l=>{const t=stamp(l),p=Math.max(...all.filter(x=>x<t)),g=(t-p)/60000;
     return `<b>${t12(...l.time.split(':').map(Number))}</b><span>${l.milk?esc(l.milk)+' ':''}${esc(l.ml||0)} ml</span><small>${g<=720?fmtDur(g):''}</small>`}).join('')}</div></div>`;
 }
-// 便便時間：最近一次便便，和看的那天每一次的時間、份量、間隔（隔好幾天也照實顯示）
+// 便便時間：最近一次便便，和看的那天的散佈圖（隔好幾天的間隔也照實顯示）
 const isPoo=l=>l.kind==='act'&&l.action==='便便'&&l.date&&l.time;
 const longDur=m=>{m=Math.round(m);return m<1440?fmtDur(m):Math.floor(m/1440)+' 天'+(Math.floor(m%1440/60)?' '+Math.floor(m%1440/60)+' 小時':'')};
 function lastPoo(){
@@ -503,11 +513,32 @@ function lastPoo(){
   const t=Math.max(...a),x=new Date(t),d=dayStr(x),n=new Date();
   return `上次 ${d===today()?'':(d===dayStr(new Date(n.getFullYear(),n.getMonth(),n.getDate()-1))?'昨天':md(d))+' '}${x.getHours()<12?'上午':'下午'} ${x.getHours()%12||12}:${pad(x.getMinutes())}<br>時長 ${longDur(Math.floor((now-t)/60000))}`;
 }
-function pooTimes(td,name){
+// 橫軸是一天 24 小時，高低是份量，外圈是選到的那一次；每一點標時間，點一下看份量和間隔
+let pooSel='';
+function pooChart(td,name){
   const a=td.filter(isPoo).sort((x,y)=>x.time.localeCompare(y.time));if(!a.length)return '';
-  const all=logs.filter(isPoo).map(stamp);
-  return `<div class="chart" id="pooT"><div class="rd"><span>${name}便便時間</span><span>和前一次的間隔</span></div><div class="ft">${a.map(l=>{const t=stamp(l),p=all.filter(x=>x<t);
-    return `<b>${t12(...l.time.split(':').map(Number))}</b><span>${esc((l.reactions||[]).join('、'))}</span><small>${p.length?longDur((t-Math.max(...p))/60000):''}</small>`}).join('')}</div></div>`;
+  const all=logs.filter(isPoo).map(stamp),am=[...new Set([...DEF.amounts,...opts.amounts])];
+  const lv=l=>Math.max(-1,...(l.reactions||[]).map(x=>am.indexOf(x)));
+  const rows=[...(a.some(l=>lv(l)<0)?[-1]:[]),...am.map((_,i)=>i).filter(i=>i<DEF.amounts.length||a.some(l=>lv(l)===i))];
+  const W=($('stats').clientWidth||innerWidth-32)-28,L=Math.min(78,14+14*Math.max(...rows.map(i=>i<0?2:am[i].length))),R=10,top=34,gap=44,bot=top+gap*(rows.length-1)+30,f=v=>v.toFixed(1);
+  const X=m=>L+m/1440*(W-L-R),Y=i=>top+gap*(rows.length-1-rows.indexOf(i));
+  const P=a.map(l=>{const [h,m]=l.time.split(':').map(Number);return{l,x:X(h*60+m),y:Y(lv(l)),r:6.5,s:(h%12||12)+':'+pad(m)}});
+  // 時間標籤：先放點的上面，擠到就放下面或往旁邊挪，真的放不下才不標（點一下仍看得到）
+  const used=P.map(q=>[q.x-q.r,q.y-q.r,q.x+q.r,q.y+q.r]);
+  for(const q of P){const w=q.s.length*6.6,u=-q.r-8,n=q.r+17,e=w/2+q.r+5;
+    for(const [dx,dy] of [[0,u],[0,n],[-w/2,u],[w/2,u],[-w/2,n],[w/2,n],[-e,4],[e,4]]){
+      const cx=Math.min(W-w/2,Math.max(L+w/2-8,q.x+dx)),y=q.y+dy,b=[cx-w/2,y-11,cx+w/2,y+1];
+      if(b[1]<0||b[3]>bot-1||used.some(u=>u[0]<b[2]&&b[0]<u[2]&&u[1]<b[3]&&b[1]<u[3]))continue;
+      used.push(b);q.t=[cx,y];break}}
+  const si=P.findIndex(q=>q.l.id===pooSel),sel=P[si<0?P.length-1:si],t=stamp(sel.l),pv=all.filter(x=>x<t);
+  // 虛線是當天喝奶的時間；喝奶後多久用便便之前最近的一次（可能是前一天），超過 12 小時當作漏記
+  const ft=[...new Set(td.filter(l=>l.kind==='feed'&&l.time).map(l=>l.time))].sort(),fb=logs.filter(l=>l.kind==='feed'&&l.date&&l.time).map(stamp).filter(x=>x<=t),fg=fb.length?(t-Math.max(...fb))/60000:-1;
+  const nm=i=>i<0?'未填':am[i],say=l=>t12(...l.time.split(':').map(Number)).replace(/<[^>]*>/g,'')+' '+nm(lv(l));
+  return `<div class="chart" id="pooT"><div class="phd"><div><div>${name}便便時間 <b class="pn">${a.length} 次</b></div><div class="keys"><span><i class="kdot"></i>便便</span>${ft.length?'<span><i class="fkey"></i>喝奶時間</span>':''}<span><i class="kdot kring"></i>目前選的</span></div></div>
+    <div class="pinf"><div>${sel!==P[P.length-1]?`第 ${P.indexOf(sel)+1} 次`:name==='今天'?'最近一次':'最後一次'} <b>${esc(say(sel.l))}</b></div>${pv.length?'<span>和前一次隔 '+longDur((t-Math.max(...pv))/60000)+'</span>':''}${fg<0||fg>720?'':'<span>'+(fg?'喝奶後 '+fmtDur(fg):'和喝奶同時間')+'</span>'}</div></div>
+    <div class="curve"><svg id="pooSvg" width="${f(W)}" height="${bot+24}" role="img" aria-label="${esc(name+'便便時間：'+a.map(say).join('、')+(ft.length?'；喝奶時間：'+ft.join('、'):''))}">${ft.map(x=>{const [h,m]=x.split(':').map(Number),k=f(X(h*60+m));return `<line class="feedln" x1="${k}" x2="${k}" y1="6" y2="${bot}"/>`}).join('')}${rows.map(i=>`<line class="base" x1="${L}" x2="${f(W)}" y1="${Y(i)}" y2="${Y(i)}" opacity=".5"/><text class="lv" x="0" y="${Y(i)+4}">${esc(nm(i))}</text>`).join('')}
+    <line class="base" x1="${L}" x2="${f(W)}" y1="${bot}" y2="${bot}"/>${['凌晨12','上午6','中午12','下午6','晚上12'].map((x,i)=>`<text x="${f(X(i*360))}" y="${bot+18}"${i===4?' style="text-anchor:end"':i?'':' style="text-anchor:start"'}>${x}</text>`).join('')}
+    ${P.map(q=>`<circle class="dot" data-poo="${esc(q.l.id)}" cx="${f(q.x)}" cy="${f(q.y)}" r="${q.r}"/>`).join('')}<circle class="ring" cx="${f(sel.x)}" cy="${f(sel.y)}" r="${sel.r+3}"/>${P.map(q=>q.t?`<text class="v" x="${f(q.t[0])}" y="${f(q.t[1])}">${q.s}</text>`:'').join('')}</svg></div></div>`;
 }
 // 每天奶量的曲線圖：每一點都標數字；沒有紀錄的日子留空不連線；今天還沒過完所以用虛線。天數多時可以左右滑
 function curveHtml(title,days,vals,cnt,unit){
@@ -540,7 +571,7 @@ function renderStats(){
   const avg=v=>nd?num1(v/nd):'—';
   const td=logs.filter(l=>l.date===D),tf=feedsOf(td),lt=tf.map(l=>l.time||'').sort().pop(),pf=feedsOf(past);
   const tile=(k,v,u,d,id)=>`<div class="tile"><div class="k">${k}</div><div class="v"${id?` id="${id}"`:''}>${v}${u?`<small>${u}</small>`:''}</div>${d?`<div class="d">${d}</div>`:''}</div>`;
-  let h=`${D!==t&&!td.length?'<p class="hint">這天沒有紀錄。</p>':''}<div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${D===t?tile('上次喝奶',lastTxt(),'',`<span id="sinceFeed">${sinceTxt()}</span>`,'lastFeedAt'):tile('最後一次喝奶',lt?t12(...lt.split(':').map(Number)):'—')}${tile('便便',act(td,'便便').length,'次',D===t&&lastPoo()?`<span id="sincePoo">${lastPoo()}</span>`:'')}${tile('尿尿',act(td,'尿尿').length,'次')}</div>${feedTimes(tf,D===t?'今天':D===yd?'昨天':md(D)+' ')}${D===t?'<section class="cmp" id="cmp" hidden></section>':''}${pooTimes(td,D===t?'今天':D===yd?'昨天':md(D)+' ')}
+  let h=`${D!==t&&!td.length?'<p class="hint">這天沒有紀錄。</p>':''}<div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${D===t?tile('上次喝奶',lastTxt(),'',`<span id="sinceFeed">${sinceTxt()}</span>`,'lastFeedAt'):tile('最後一次喝奶',lt?t12(...lt.split(':').map(Number)):'—')}${tile('便便',act(td,'便便').length,'次',D===t&&lastPoo()?`<span id="sincePoo">${lastPoo()}</span>`:'')}${tile('尿尿',act(td,'尿尿').length,'次')}</div>${feedTimes(tf,D===t?'今天':D===yd?'昨天':md(D)+' ')}${pooChart(td,D===t?'今天':D===yd?'昨天':md(D)+' ')}${D===t?'<section class="cmp" id="cmp" hidden></section>':''}
   <h2>最近幾天</h2><div class="seg" role="group" aria-label="分析天數">${[7,14,30].map(n=>`<button type="button" data-sn="${n}" aria-pressed="${n===statN}">${n} 天</button>`).join('')}</div>
   <p class="hint">${nd?`平均以有紀錄的 ${nd} 天計算，不含今天。`:'明天起會開始計算每日平均。'}點圖上的日子可以看那天的數字。</p>`;
   const fs=feedsOf(inR);
@@ -576,6 +607,7 @@ function renderStats(){
   $('statDet').ontoggle=e=>{statOpen=e.target.open};
 }
 $('stats').addEventListener('click',e=>{
+  const ps=e.target.closest('#pooSvg');if(ps){let b=null,m=1e9;for(const c of ps.querySelectorAll('[data-poo]')){const k=c.getBoundingClientRect(),v=Math.hypot(k.x+k.width/2-e.clientX,k.y+k.height/2-e.clientY);if(v<m){m=v;b=c}}if(b){pooSel=b.dataset.poo;renderStats()}return}
   const b=e.target.closest('[data-sn]');if(b){statN=+b.dataset.sn;curveAt=null;renderStats();return}
   const c=e.target.closest('[data-day]');if(c){statSel=c.dataset.day;renderStats()}});
 let rsW=innerWidth;addEventListener('resize',()=>{if(innerWidth!==rsW){rsW=innerWidth;if(!$('viewLog').hidden&&logTab==='stats'){curveAt=null;renderStats()}}});
@@ -628,6 +660,8 @@ document.addEventListener('click',async ev=>{
   const pm=ev.target.closest('[data-ml]');
   const tp=ev.target.closest('[data-tmp]');
   if(tp){const v=parseFloat($('temp').value);$('temp').value=Number.isFinite(v)?fmtT(Math.max(30,Math.min(45,v+(+tp.dataset.tmp)/10))):TEMP0;updTemp();return}
+  const bp=ev.target.closest('[data-burp]');   // 空白＝沒記；0 再按 − 會回到空白
+  if(bp){const i=$('burps'),n=(i.value===''?0:+i.value)+(+bp.dataset.burp);i.value=n<0?'':Math.min(99,n);return}
   if(pm){$('ml').value=Math.max(0,Math.min(999,(+$('ml').value||0)+(+pm.dataset.ml)));return}
   const rm=ev.target.closest('[data-rm]');
   if(rm){const k=rm.dataset.rm,o=opts[k][+rm.dataset.i];
@@ -644,7 +678,7 @@ document.addEventListener('click',async ev=>{
     if(l.kind==='pump'){$('endT').value=l.end||'';setKind('pump');$('mlL').value=l.left||'';$('mlR').value=l.right||'';updTot();
       selL={L:l.lumpL||(l.lumpR?'':l.lump)||'',R:l.lumpR||''};
       for(const v of [selL.L,selL.R])if(v&&!opts.lumps.includes(v))opts.lumps.push(v)}
-    else if(l.kind==='feed'){setKind('feed');selM=l.milk;$('ml').value=l.ml||'';selT=l.mins!=null?String(l.mins):'';if(l.milk&&!opts.milks.includes(l.milk))opts.milks.push(l.milk)}
+    else if(l.kind==='feed'){setKind('feed');selM=l.milk;$('ml').value=l.ml||'';selT=l.mins!=null?String(l.mins):'';$('burps').value=l.burps??'';if(l.milk&&!opts.milks.includes(l.milk))opts.milks.push(l.milk)}
     else{setKind('act');selA=l.action||'';selR=new Set(l.reactions||[]);$('temp').value=l.temp>0?fmtT(l.temp):'';updTemp();
     if(l.action&&!opts.actions.includes(l.action))opts.actions.push(l.action)}
     $('editbar').hidden=false;$('save').textContent='更新紀錄';renderOpts();
@@ -709,7 +743,8 @@ $('form').addEventListener('submit',async e=>{
     if(!selM){toast('請選奶的種類');return}
     if(!(ml>0)){toast('請填奶量 ml');return}
     const mins=selT===''?null:+selT;
-    rec={...base,kind:'feed',milk:selM,ml,mins};
+    const bv=$('burps').value.trim(),burps=bv===''?null:Math.max(0,Math.min(99,Math.round(+bv)));
+    rec={...base,kind:'feed',milk:selM,ml,mins,burps};
   }else{
     const tv=$('temp').value.trim(),t=tv===''?null:parseFloat(tv);
     if(t!=null&&!(t>=30&&t<=45)){toast('請填 30–45 度之間的體溫');return}
@@ -727,10 +762,10 @@ $('fClear').onclick=()=>{$('fAction').value='';$('fDate').value='';onFilter()};
 $('copy').addEventListener('click',async()=>{
   const rows=[...logs].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   const q=s=>{s=String(s??'');return /[\t\n"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  const H=['日期','時間','結束','類型','動作／奶','份量／硬塊','ml','左ml','右ml','分鐘','體溫','備註'];
-  const row=l=>l.kind==='pump'?[l.date,l.time,l.end,'擠母奶','',(l.lumpL||l.lumpR)?[l.lumpL&&'左:'+l.lumpL,l.lumpR&&'右:'+l.lumpR].filter(Boolean).join(' '):l.lump,(l.left||0)+(l.right||0),l.left,l.right,durMin(l.time,l.end)??'','',l.note]
-    :l.kind==='feed'?[l.date,l.time,'','喝奶',l.milk,'',l.ml,'','',l.mins??'','',l.note]
-    :[l.date,l.time,'','動作',l.action||(l.temp>0?'':'註記'),(l.reactions||[]).join('、'),'','','','',l.temp>0?fmtT(l.temp):'',l.note];
+  const H=['日期','時間','結束','類型','動作／奶','份量／硬塊','ml','左ml','右ml','分鐘','拍嗝','體溫','備註'];
+  const row=l=>l.kind==='pump'?[l.date,l.time,l.end,'擠母奶','',(l.lumpL||l.lumpR)?[l.lumpL&&'左:'+l.lumpL,l.lumpR&&'右:'+l.lumpR].filter(Boolean).join(' '):l.lump,(l.left||0)+(l.right||0),l.left,l.right,durMin(l.time,l.end)??'','','',l.note]
+    :l.kind==='feed'?[l.date,l.time,'','喝奶',l.milk,'',l.ml,'','',l.mins??'',l.burps??'','',l.note]
+    :[l.date,l.time,'','動作',l.action||(l.temp>0?'':'註記'),(l.reactions||[]).join('、'),'','','','','',l.temp>0?fmtT(l.temp):'',l.note];
   const txt=[H.join('\t'),...rows.map(l=>row(l).map(q).join('\t'))].join('\n');
   try{await navigator.clipboard.writeText(txt);toast(`已複製 ${rows.length} 筆，可貼到試算表`)}catch(e){toast('無法複製')}
 });
@@ -759,7 +794,7 @@ $('status').textContent='連線中…';
     const first=!got&&!s.metadata.fromCache;
     if(!s.metadata.fromCache){got=true;clearTimeout(timer);$('status').textContent=db.fb?syncTxt():'已同步，家人可一起記錄。';synced=true}
     logs=s.docs.map(d=>{const x=d.data();return{id:d.id,kind:normKind(x.kind),end:String(x.end||''),left:Math.max(0,+x.left||0),right:Math.max(0,+x.right||0),lump:String(x.lump||''),lumpL:String(x.lumpL||''),lumpR:String(x.lumpR||''),date:String(x.date||''),time:String(x.time||''),action:String(x.action||''),
-      reactions:Array.isArray(x.reactions)?x.reactions.map(String):[],milk:String(x.milk||''),ml:Math.max(0,+x.ml||0),mins:Number.isFinite(x.mins)?Math.max(0,x.mins):null,temp:x.temp!=null&&Number.isFinite(+x.temp)?+x.temp:0,note:String(x.note||''),at:+x.at||0}});
+      reactions:Array.isArray(x.reactions)?x.reactions.map(String):[],milk:String(x.milk||''),ml:Math.max(0,+x.ml||0),mins:Number.isFinite(x.mins)?Math.max(0,x.mins):null,burps:Number.isFinite(x.burps)?Math.max(0,x.burps):null,temp:x.temp!=null&&Number.isFinite(+x.temp)?+x.temp:0,note:String(x.note||''),at:+x.at||0}});
     renderFilter();renderKinds();renderList();
     if(first&&db.fb)offerMigrate();
   },e=>{clearTimeout(timer);
