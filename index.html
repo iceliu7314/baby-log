@@ -579,7 +579,10 @@ function renderStats(){
   const avg=v=>nd?num1(v/nd):'—';
   const td=logs.filter(l=>l.date===D),tf=feedsOf(td),lt=tf.map(l=>l.time||'').sort().pop(),pf=feedsOf(past);
   const tile=(k,v,u,d,id)=>`<div class="tile"><div class="k">${k}</div><div class="v"${id?` id="${id}"`:''}>${v}${u?`<small>${u}</small>`:''}</div>${d?`<div class="d">${d}</div>`:''}</div>`;
-  let h=`${D!==t&&!td.length?'<p class="hint">這天沒有紀錄。</p>':''}<div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${D===t?tile('上次喝奶',lastTxt(),'',`<span id="sinceFeed">${sinceTxt()}</span>`,'lastFeedAt'):tile('最後一次喝奶',lt?t12(...lt.split(':').map(Number)):'—')}${tile('便便',act(td,'便便').length,'次',D===t&&lastPoo()?`<span id="sincePoo">${lastPoo()}</span>`:'')}${tile('尿尿',act(td,'尿尿').length,'次')}</div>${feedTimes(tf)}${pooChart(td,D===t?'今天':D===yd?'昨天':md(D)+' ')}${D===t?'<section class="cmp" id="cmp" hidden></section>':''}
+  // 過夜時長：前一天最晚一次喝奶，到這天最早一次喝奶
+  const night=()=>{const T=a=>a.filter(l=>l.kind==='feed'&&l.time).sort((x,y)=>x.time.localeCompare(y.time)),a=T(logs.filter(l=>l.date===dayStr(new Date(Y,M-1,A-1)))).pop(),b=T(td)[0],p=D===t?'昨天':'前一天',c=D===t?'今天':'當天',s=l=>t12(...l.time.split(':').map(Number)).replace(/<[^>]*>/g,'').replace('午','午 ');
+    return tile('過夜時長',a&&b?fmtDur((stamp(b)-stamp(a))/60000):'—','',!a?p+'沒有喝奶紀錄':!b?c+(D===t?'還沒有':'沒有')+'喝奶紀錄':`${p} ${s(a)} 到${c} ${s(b)}`,'night').replace('"tile"','"tile wide"')};
+  let h=`${D!==t&&!td.length?'<p class="hint">這天沒有紀錄。</p>':''}<div class="tiles">${tile('喝奶',ml(tf),'ml',tf.length+' 次')}${D===t?tile('上次喝奶',lastTxt(),'',`<span id="sinceFeed">${sinceTxt()}</span>`,'lastFeedAt'):tile('最後一次喝奶',lt?t12(...lt.split(':').map(Number)):'—')}${tile('便便',act(td,'便便').length,'次',D===t&&lastPoo()?`<span id="sincePoo">${lastPoo()}</span>`:'')}${tile('尿尿',act(td,'尿尿').length,'次')}${night()}</div>${feedTimes(tf)}${pooChart(td,D===t?'今天':D===yd?'昨天':md(D)+' ')}${D===t?'<section class="cmp" id="cmp" hidden></section>':''}
   <h2>最近幾天</h2><div class="seg" role="group" aria-label="分析天數">${[7,14,30].map(n=>`<button type="button" data-sn="${n}" aria-pressed="${n===statN}">${n} 天</button>`).join('')}</div>
   <p class="hint">${nd?`平均以有紀錄的 ${nd} 天計算，不含今天。`:'明天起會開始計算每日平均。'}點圖上的日子可以看那天的數字。</p>`;
   const fs=feedsOf(inR);
