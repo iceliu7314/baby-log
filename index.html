@@ -1032,6 +1032,7 @@ let impAI='Claude';
 const IMP_URL='';
 // Gemini（Firebase AI Logic）。GEM_KEY 是 App Check 的 reCAPTCHA Enterprise 網站金鑰（可以公開）；空白＝關閉
 const GEM_KEY='6Le0J1QuAAAAADVKLlxDUFTBV0nc5WytXtAARlDW',GEM_MODEL='gemini-3.5-flash-lite';   // 2026-12-30 實測：3.8 Flash 在免費版沒有回應
+const GEM_BABY='1SlDnZM4Vpsr5QFOIzJi';      // 這個寶寶的照顧人都能用 Gemini；其他寶寶只有管理者能用（免費額度共用）
 function impGem(cfg){
   let model=null;
   const load=async()=>{const V='https://www.gstatic.com/firebasejs/13.5.1/firebase-',[A,C,G]=await Promise.all(['app','app-check','ai'].map(n=>import(V+n+'.js')));
@@ -1203,7 +1204,7 @@ $('status').textContent='連線中…';
   if(!db&&!window.claude&&location.protocol.startsWith('http')){$('status').textContent='連線雲端中…';try{db=await fbStart()}catch(e){console.error(e);db=null}}
   if(!db){mode='local';gate(false);$('status').textContent='資料只存在這個瀏覽器。';renderAll();return}
   mode='db';let got=false;
-  if(db.fb&&db.boss&&GEM_KEY)impGem(db.cfg);
+  if(db.fb&&GEM_KEY&&(db.boss||db.bid===GEM_BABY))impGem(db.cfg);
   // 直接開在匯入頁時，連上後才知道是哪個寶寶，要換成那個寶寶記住的寫法和批次
   if(!$('viewImp').hidden){const a=impAt,R=$('impRules'),v=document.activeElement===R?R.value:null;if(imp)imp.bid=db.bid||'';
     impOpen();if(v!==null){R.value=v;impSet('rules',v)}if(impImg&&a>1){impAt=a;impStep()}}
