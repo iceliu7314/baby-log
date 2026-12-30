@@ -314,8 +314,8 @@ textarea{display:block;width:100%;font:inherit;font-size:16px;line-height:1.5;co
   <button type="button" class="btn go acc" id="impShot">拍照掃描</button><button type="button" class="btn ghost go" id="impPick">從相簿選照片</button><input type="file" id="impCam" accept="image/*" capture="environment" hidden><input type="file" id="impFile" accept="image/*" hidden><p class="hint" id="impPic" style="margin:8px 0 0" hidden></p></section>
 <section class="card" data-step="1"><h2>匯入 CSV 或 Excel</h2><p class="hint">已經有檔案就直接選，不用掃描。可以用 .csv 和 .xlsx。</p>
   <button type="button" class="btn go" id="impOpenF">選擇檔案</button><input type="file" id="impData" accept=".csv,.tsv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><button type="button" class="link" id="impTpl" style="margin-top:4px">下載範本</button></section>
-<section class="card" data-step="2" hidden><h2 tabindex="-1">告訴 AI 你的寫法</h2><p class="hint">紙本上的簡寫代表什麼，一行寫一條。填一次就會記住，沒有簡寫可以留空。</p>
-  <textarea id="impRules" rows="8" maxlength="1500" aria-label="寫法對照" placeholder="例如：&#10;配 = 明治&#10;只寫數字 = 母奶&#10;少 = 微量"></textarea></section>
+<section class="card" data-step="2" hidden><h2 tabindex="-1">告訴 AI 你的寫法</h2><p class="hint">紙本上的簡寫代表什麼，一行寫一條。常用的先幫你填好了，和你的不一樣就直接改，改過會記住。</p>
+  <textarea id="impRules" rows="10" maxlength="1500" aria-label="寫法對照" placeholder="例如：&#10;配 = 明治&#10;只寫數字 = 母奶&#10;少 = 微量"></textarea></section>
 <section class="card" data-step="3" hidden><h2 tabindex="-1" id="impH3">交給 Claude 讀取</h2>
   <div id="impDirect" hidden><p class="hint" id="impAbout">Claude 會照你的寫法讀照片，大約一分鐘內完成，再由你核對。會用到你自己的 Claude 額度，第一次使用會先問你同不同意。</p>
     <button type="button" class="btn go acc" id="impAsk">讓 Claude 讀取</button><p class="hint" id="impAskMsg" role="status" style="margin:8px 0 0"></p><button type="button" class="link" id="impOther">不用 Claude，改成自己複製給其他 AI</button></div>
@@ -870,7 +870,7 @@ $('copy').addEventListener('click',async()=>{
 // ---------- 匯入：掃描紙本（用使用者自己的 AI）或 CSV／Excel，核對後才存檔 ----------
 let imp=null,impImg=null,impTurn=0;      // imp：正在核對的 {bid,rows,cut}
 const impKey=k=>LS+'.'+k+(db&&db.bid?'.'+db.bid:''),impGet=k=>{try{return JSON.parse(localStorage.getItem(impKey(k)))}catch(e){return null}},impSet=(k,v)=>{try{localStorage.setItem(impKey(k),JSON.stringify(v))}catch(e){}};
-const IMP_RULES='';
+const IMP_RULES='配 = 明治\n只寫數字 = 母奶\n尿欄畫線 = 尿尿\n便欄畫線 = 便便\n少 = 微量\n多 = 炸裂\n超多 = 炸裂，備註寫「超多」\n丅 = 尿尿和便便各一筆';
 const IMP_T={feed:'喝奶',act:'動作',pump:'擠母奶'};
 // CSV 欄位；讀檔時也認得「複製成表格」和舊 Excel 的欄位名稱
 const IMP_COL=[['date','日期'],['time','時間'],['type','類型'],['milk','奶的種類'],['ml','奶量ml'],['mins','餵食分鐘'],['burps','拍嗝次數'],['action','動作'],['amount','份量'],['temp','體溫'],['end','結束時間'],['left','左ml'],['right','右ml'],['note','備註'],['raw','照片原文'],['check','要確認']];
@@ -1054,6 +1054,7 @@ if(window.claude)(async()=>{try{const s=await window.claude.use('sample');if(s&&
 function impNow(){if(impAI==='Gemini'&&!impGet('gemok'))return;if(impAt!==3||!impJpg||!impDir()||impBusy)return;if(impSmp)impAsk();else impGoAsk=true}
 // 切去 AI 再回來，手機可能會重新載入網頁，所以記住做到第幾步
 function impGo(n,focus){
+  if(impAt===2&&n>2)impSet('rules',$('impRules').value);
   impAt=n;impSet('step',n);impStep();scrollTo(0,0);
   if(focus)document.querySelector(`[data-step="${n}"] h2`)?.focus({preventScroll:true});
 }
@@ -1095,7 +1096,7 @@ $('impShot').onclick=()=>$('impCam').click();$('impPick').onclick=()=>$('impFile
 for(const id of ['impCam','impFile'])$(id).onchange=async()=>{const f=$(id).files[0];$(id).value='';if(!f)return;const i=new Image(),u=URL.createObjectURL(f);
   try{i.src=u;await i.decode();impImg=i;impTurn=0;impPaint();
     const b=await new Promise(r=>$('impCv').toBlob(r,'image/jpeg',.88));impJpg=b&&new File([b],'寶寶紀錄.jpg',{type:'image/jpeg'});   // 重新存成 JPG，也順便去掉拍攝地點
-    $('impPic').hidden=false;$('impPic').textContent='已選好照片。要換一張，再按一次上面的按鈕。';impMan=false;impGo(impGet('rules')==null&&!IMP_RULES?2:3,true);impNow()}
+    $('impPic').hidden=false;$('impPic').textContent='已選好照片。要換一張，再按一次上面的按鈕。';impMan=false;impGo(impGet('rules')==null?2:3,true);impNow()}
   catch(e){toast('讀不到這張照片，請換一張')}finally{URL.revokeObjectURL(u)}};
 // claude.ai 裡直接讀
 $('impAsk').onclick=()=>impAsk();
@@ -1203,6 +1204,9 @@ $('status').textContent='連線中…';
   if(!db){mode='local';gate(false);$('status').textContent='資料只存在這個瀏覽器。';renderAll();return}
   mode='db';let got=false;
   if(db.fb&&db.boss&&GEM_KEY)impGem(db.cfg);
+  // 直接開在匯入頁時，連上後才知道是哪個寶寶，要換成那個寶寶記住的寫法和批次
+  if(!$('viewImp').hidden){const a=impAt,R=$('impRules'),v=document.activeElement===R?R.value:null;if(imp)imp.bid=db.bid||'';
+    impOpen();if(v!==null){R.value=v;impSet('rules',v)}if(impImg&&a>1){impAt=a;impStep()}}
   if(db.fb){logs=[];renderList();watchBaby()}
   const timer=setTimeout(()=>{if(!got)$('status').textContent='暫時連不上，資料可能不是最新。'},10000);
   db.doc('config/options').onSnapshot(s=>{
