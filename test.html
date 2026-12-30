@@ -1029,19 +1029,19 @@ let impSt=window.claude?'wait':'web',impGoAsk=false;   // wait 還在連 Claude�
 let impAI='Claude';
 const IMP_URL='';
 // Gemini（Firebase AI Logic）。GEM_KEY 是 App Check 的 reCAPTCHA Enterprise 網站金鑰（可以公開）；空白＝關閉
-const GEM_KEY='6Le0J1QuAAAAADVKLlxDUFTBV0nc5WytXtAARlDW',GEM_MODEL='gemini-3.8-flash';
+const GEM_KEY='6Le0J1QuAAAAADVKLlxDUFTBV0nc5WytXtAARlDW',GEM_MODEL='gemini-3.5-flash-lite';   // 2026-12-30 實測：3.8 Flash 在免費版沒有回應
 function impGem(cfg){
   let model=null;
   const load=async()=>{const V='https://www.gstatic.com/firebasejs/13.5.1/firebase-',[A,C,G]=await Promise.all(['app','app-check','ai'].map(n=>import(V+n+'.js')));
     const app=A.initializeApp(cfg,'gemini');C.initializeAppCheck(app,{provider:new C.ReCaptchaEnterpriseProvider(GEM_KEY),isTokenAutoRefreshEnabled:true});
-    return G.getGenerativeModel(G.getAI(app,{backend:new G.GoogleAIBackend()}),{model:GEM_MODEL})};
+    return G.getGenerativeModel(G.getAI(app,{backend:new G.GoogleAIBackend()}),{model:GEM_MODEL,generationConfig:{thinkingConfig:{thinkingLevel:'HIGH'}}})};
   impSmp=async(ms,{images,signal,onText})=>{
     try{model=model||await load();if(signal.aborted)throw{code:'cancelled'};
       const data=await new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.onerror=j;f.readAsDataURL(images[0])});
-      const g=await model.generateContentStream([ms[0].content,{inlineData:{data,mimeType:'image/jpeg'}}],{signal,timeout:180000});
+      const g=await model.generateContentStream([ms[0].content,{inlineData:{data,mimeType:'image/jpeg'}}],{signal,timeout:120000});
       let text='',end='';for await(const c of g.stream){if(signal.aborted)throw{code:'cancelled'};text+=c.text();end=c.candidates?.[0]?.finishReason||end;onText({text})}
       return{text,truncated:end==='MAX_TOKENS'}}
-    catch(e){console.error(e);const n=e&&e.customErrorData&&e.customErrorData.status;throw n===429?{code:'rate_limited'}:n===403||/app-?check/i.test(e&&(e.code+e.message))?{code:'blocked'}:e}};
+    catch(e){console.error(e);const n=e&&e.customErrorData&&e.customErrorData.status;throw/timeout/i.test(e&&e.message)?{code:'slow'}:n===429?{code:'rate_limited'}:n===403||/app-?check/i.test(e&&(e.code+e.message))?{code:'blocked'}:e}};
   impAI='Gemini';impSt='ok';if(!$('viewImp').hidden)impStep();
 }
 const impDir=()=>(impSt==='ok'||impSt==='wait')&&!impMan;      // 在 claude.ai 裡：頁面可以直接請使用者自己的 Claude 讀照片
@@ -1105,7 +1105,7 @@ async function impAsk(){
   try{const r=await impSmp([{role:'user',content:impPrompt(true)}],{images:[impJpg],modelTier:'complex',signal:c.signal,cache:false,onText:({text})=>{const n=impTable(impCsv(text))?.list.length;if(n)m.textContent=`${impAI} 正在讀照片，已讀到 ${n} 筆…`}});
     if(c.signal.aborted)throw{code:'aborted'};const p=impParse(r.text||'');m.textContent='';
     if(!p.list.length)m.textContent=`${impAI} 沒有讀到紀錄。請換一張清楚一點的照片再試。`;else{impBusy=null;impUse({...p,cut:p.cut||r.truncated})}}
-  catch(e){const k=e&&e.code;m.textContent=c.signal.aborted?'已取消。':k==='not_granted'?'沒有同意使用 Claude，所以不能讀取。可以改用其他 AI。':k==='rate_limited'?`${impAI} 額度暫時用完了，請晚點再試，或改用其他 AI。`:k==='blocked'?'Gemini 拒絕了這個網頁的要求，可能是後台還沒設定好。':'這次沒有讀成功，請再試一次，或改用其他 AI。'}
+  catch(e){const k=e&&e.code;m.textContent=c.signal.aborted?'已取消。':k==='not_granted'?'沒有同意使用 Claude，所以不能讀取。可以改用其他 AI。':k==='rate_limited'?`${impAI} 額度暫時用完了，請晚點再試，或改用其他 AI。`:k==='slow'?`${impAI} 太久沒有回應，請再試一次。`:k==='blocked'?'Gemini 拒絕了這個網頁的要求，可能是後台還沒設定好。':'這次沒有讀成功，請再試一次，或改用其他 AI。'}
   impBusy=null;$('impOther').hidden=false;impStep();
 }
 $('impAuto').onclick=()=>{impMan=false;impStep();impNow()};
