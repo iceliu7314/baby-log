@@ -196,6 +196,7 @@ textarea{display:block;width:100%;font:inherit;font-size:16px;line-height:1.5;co
 .toimp{flex:none;min-height:44px;padding:0 14px;border:2px solid var(--acc);border-radius:14px;background:var(--bg);color:var(--acc);font:inherit;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}.toimp:active{background:var(--soft)}
 .imp .card{margin-top:12px}.imp .card h2{font-size:18px;margin:0 0 4px}.imp .card .hint{margin:0 0 10px}.imp .go{width:100%;min-height:52px;font-size:17px;margin-top:10px}.imp .go.acc{background:var(--acc);color:var(--accInk);font-weight:700}
 .impph{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0;margin-top:8px}.impph .box{height:34vh;min-height:180px;overflow:auto;border:1.5px solid var(--line);border-radius:14px;overscroll-behavior:contain}.impph canvas{display:block;width:100%}.impph .box.big canvas{width:250%}.impph .two{margin-top:6px}.impph .btn{min-height:44px;font-size:15px}
+.impall{display:flex;align-items:center;gap:12px;min-height:44px;margin-top:6px;border-bottom:1px solid var(--line);font-weight:700;cursor:pointer}.impall input{width:22px;height:22px;margin:0;accent-color:var(--acc);flex:none}
 .irow{border-bottom:1px solid var(--line);padding:10px 0}.irow .hd{display:flex;align-items:flex-start;gap:4px}.irow .hd label{flex:1;display:flex;gap:12px;min-height:44px;padding-top:8px;cursor:pointer}.irow .hd input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--acc);flex:none}
 .irow .s b{font-variant-numeric:tabular-nums;margin-right:6px}.irow:not(.on) .s{color:var(--mute)}.irow .raw,.irow .w{margin:0 0 2px 34px;font-size:14px;overflow-wrap:anywhere}.irow .raw{color:var(--mute)}.irow .w{color:var(--acc);font-weight:700}.irow.on .w{color:var(--mute)}.irow .w:empty{display:none}
 .irow .fs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;margin:8px 0 6px;padding:12px;background:var(--soft);border-radius:14px}.irow .fs .full{grid-column:1/-1}.irow .fs label.f{margin:0}.irow .fs input,.irow .fs select{margin-top:2px}
@@ -332,6 +333,7 @@ textarea{display:block;width:100%;font:inherit;font-size:16px;line-height:1.5;co
 <div id="impOut" hidden>
   <div class="impph" id="impPh" hidden><div class="box" id="impBox" tabindex="0" aria-label="照片"><canvas id="impCv"></canvas></div><div class="two"><button type="button" class="btn ghost" id="impBig">放大</button><button type="button" class="btn ghost" id="impRot">轉 90 度</button></div></div>
   <p class="hint" id="impSum" style="margin:12px 0 4px"></p>
+  <label class="impall"><input type="checkbox" id="impAll"><span>全部勾選</span></label>
   <div id="impRows"></div>
   <button type="button" class="link" id="impRedo">放棄這次，重新匯入</button>
   <button type="button" class="save" id="impGo">匯入</button>
@@ -1015,6 +1017,7 @@ function impHeads(){
   [...$('impRows').children].forEach((el,i)=>{const r=imp.rows[i],e=impErr(r),w=impWarn(r,i);if(e.length)r.on=false;
     r.on?on++:no++;el.classList.toggle('on',r.on);const c=el.querySelector('.hd input');c.checked=r.on;c.disabled=!!e.length;c.setAttribute('aria-label','匯入第 '+(i+1)+' 筆');
     el.querySelector('.s').innerHTML=impTxt(r);el.querySelector('.w').textContent=[e.length?'還缺：'+e.join('、'):'',...w,r.check&&!r.ok?(r.on?'AI 推測：':'請確認：')+r.check:''].filter(Boolean).join('；')});
+  const all=impAble(),A=$('impAll');A.checked=!!all.length&&all.every(r=>r.on);A.indeterminate=!A.checked&&on>0;A.disabled=!all.length&&!on;
   $('impSum').textContent=`${imp.cut?'內容好像不完整，請核對最後幾筆。':''}讀到 ${imp.rows.length} 筆，勾選 ${on} 筆。${imp.skip?`另有 ${imp.skip} 列沒有日期和時間，已略過。`:''}${imp.rows.some(r=>r.on&&r.check&&!r.ok)?'標「AI 推測」的請特別看一下。':''}${no?'沒勾的請看紅字：內容對就直接打勾，不對就按「修改」，不要的不用理它。':'請看過一遍，沒問題就可以匯入。'}`;
   $('impGo').textContent=on?`匯入 ${on} 筆`:'沒有勾選';$('impGo').disabled=!on||readOnly;
 }
@@ -1150,6 +1153,12 @@ function impUse(p){
   impShow();scrollTo(0,0);
 }
 $('impRedo').onclick=async()=>{if(await ask('放棄這次核對的內容？','放棄')){imp=null;impShow();scrollTo(0,0)}};
+// 全部勾選：缺資料的不能勾；重複的和範例要自己勾，才不會存成兩筆
+const impDup=(r,i)=>/範例/.test(r.check)||impWarn(r,i).some(x=>/^可能重複|^和上面/.test(x)),impAble=()=>imp.rows.filter((r,i)=>!impErr(r).length&&!impDup(r,i));
+$('impAll').onchange=()=>{const all=impAble(),on=all.some(r=>!r.on);
+  if(on){for(const r of all)r.on=true;const e=imp.rows.filter(r=>impErr(r).length).length,d=imp.rows.length-e-all.length;
+    if(e+d)toast([d?`${d} 筆可能重複`:'',e?`${e} 筆缺資料`:''].filter(Boolean).join('、')+'，沒有一起勾')}
+  else for(const r of imp.rows)r.on=false;impHeads()};
 $('impRows').addEventListener('click',e=>{const b=e.target.closest('[data-iopen]');if(!b)return;const el=b.closest('.irow'),r=imp.rows[+el.dataset.i];r.open=!r.open;const fs=el.querySelector('.fs');if(r.open)fs.innerHTML=impFields(r,+el.dataset.i);fs.hidden=!r.open;b.textContent=r.open?'收合':'修改';b.setAttribute('aria-expanded',r.open)});
 $('impRows').addEventListener('change',e=>{
   const el=e.target.closest('.irow'),r=imp.rows[+el.dataset.i],k=e.target.dataset.f;
