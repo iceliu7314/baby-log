@@ -134,6 +134,9 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .dlg.on{display:flex}
 .dlg div{background:var(--bg);border-radius:20px;padding:20px;max-width:340px;width:100%}
 .dlg p{margin:0 0 16px}
+.cam{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;background:#000;color:#fff;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}.cam.on{display:flex}
+.cam p{margin:0;padding:14px 16px;text-align:center;font-size:16px}.cam video,.cam canvas{flex:1;min-height:0;width:100%;object-fit:contain}.cam [hidden]{display:none}
+.cam .row{display:flex;gap:10px;padding:14px 16px 8px}.cam .row .btn{flex:1;margin:0}.cam .row .ghost{color:#fff;border-color:#777;background:transparent}.cam .row .acc{background:#DF5238;color:#fff}.cam .row .acc:disabled{opacity:.5}.cam .btn:focus-visible{outline-color:#fff}.cam .link{color:#fff;padding:10px 16px 16px}
 .scan p{margin:0 0 12px}.scan video{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#000;border-radius:14px;margin-bottom:12px}.scan video[hidden]{display:none}.scan .two{margin:0;padding:0}
 .gate form .scanbtn{background:var(--ink);color:var(--bg)}
 .dlg .b{display:flex;gap:8px;justify-content:flex-end}
@@ -259,6 +262,7 @@ textarea{display:block;width:100%;font:inherit;font-size:16px;line-height:1.5;co
   <div class="sec"><h2>奶量</h2></div>
   <div class="ml"><button type="button" class="pm" data-ml="-10" aria-label="減 10 ml">−</button><input type="number" id="ml" inputmode="numeric" min="0" max="999" placeholder="0" aria-label="奶量 ml"><span class="u">ml</span><button type="button" class="pm" data-ml="10" aria-label="加 10 ml">+</button></div>
   <div class="presets" id="feedMlBox"></div>
+  <div class="add" data-for="feedMl" hidden><input type="number" id="newFeedMl" inputmode="numeric" min="1" max="999" placeholder="新增 ml，例如：110" aria-label="新增奶量快速選擇（ml）"><button type="button" class="btn" data-add="feedMl">加入</button></div>
   <div class="sec"><h2>餵食時間 <span class="status">分鐘，選填</span></h2></div>
   <div class="chips" id="feedMins"></div>
   <div class="add" data-for="feedMins" hidden><input type="number" id="newMins" inputmode="numeric" min="1" max="180" placeholder="新增分鐘數，例如：25" aria-label="新增餵食時間（分鐘）"><button type="button" class="btn" data-add="feedMins">加入</button></div>
@@ -277,6 +281,9 @@ textarea{display:block;width:100%;font:inherit;font-size:16px;line-height:1.5;co
 
   <div class="sec"><h2>體溫 <span class="status">選填，按 ＋／− 從 36.6 開始</span></h2><button type="button" class="link" id="tempClear" hidden>不記體溫</button></div>
   <div class="ml tml"><button type="button" class="pm" data-tmp="-1" aria-label="減 0.1 度">−</button><input type="number" id="temp" inputmode="decimal" min="30" max="45" step="0.1" placeholder="36.6" aria-label="體溫（°C）"><span class="u">°C</span><button type="button" class="pm" data-tmp="1" aria-label="加 0.1 度">+</button></div>
+
+  <div class="sec"><h2>體重 <span class="status" id="wtTip">選填</span></h2><button type="button" class="link" id="wtClear" hidden>不記體重</button></div>
+  <div class="ml tml"><button type="button" class="pm" data-wt="-1" aria-label="減 0.01 公斤">−</button><input type="number" id="weight" inputmode="decimal" min="0.3" max="40" step="any" placeholder="0.00" aria-label="體重（公斤）"><span class="u">kg</span><button type="button" class="pm" data-wt="1" aria-label="加 0.01 公斤">+</button></div>
   </div>
 
   <div class="sec"><h2><span id="noteLbl">備註</span> <span class="status" id="noteTip" hidden>可以只寫註記就儲存</span></h2></div>
@@ -350,6 +357,8 @@ textarea{display:block;width:100%;font:inherit;font-size:16px;line-height:1.5;co
 </div>
 </main>
 <div class="toast" id="toast"></div>
+<div class="cam" id="cam" role="dialog" aria-modal="true" aria-labelledby="camMsg"><p id="camMsg" aria-live="polite"></p><video id="camV" playsinline muted hidden></video><canvas id="camC" hidden></canvas>
+  <div class="row"><button type="button" class="btn ghost" id="camNo">取消</button><button type="button" class="btn acc" id="camGo" disabled>拍照</button></div><button type="button" class="link" id="camAlt">改用手機的相機</button></div>
 <div class="dlg" id="scan" role="dialog" aria-modal="true" aria-labelledby="scanMsg"><div class="scan"><p id="scanMsg" aria-live="polite"></p><video id="scanV" playsinline muted hidden></video><div class="two"><button type="button" class="btn" id="scanPic">從照片選</button><button type="button" class="btn ghost" id="scanNo">取消</button></div><input type="file" id="scanF" accept="image/*" hidden></div></div>
 <div class="dlg" id="dlg"><div><p id="dlgMsg"></p><div class="b"><button class="btn ghost" id="dlgNo">取消</button><button class="btn" id="dlgYes">刪除</button></div></div></div>
 
@@ -391,6 +400,9 @@ let kind='feed',selA='',selR=new Set(),selM='',selL={L:'',R:''},editId=null;
 const normKind=k=>k==='feed'||k==='pump'?k:'act';
 const TEMP0='36.6';
 const fmtT=v=>(Math.round(v*10)/10).toFixed(1);
+const fmtW=v=>(Math.round(v*1000)/1000).toFixed(3).replace(/0$/,'');   // 公斤，至少兩位小數
+const lastWt=()=>logs.reduce((a,l)=>l.weight>0&&l.id!==editId&&(!a||l.date+l.time>a.date+a.time)?l:a,null);
+const updWt=()=>{const l=lastWt();$('wtClear').hidden=$('weight').value==='';$('weight').placeholder=l?fmtW(l.weight):'0.00';$('wtTip').textContent=l?`選填，上次 ${fmtW(l.weight)} kg（${md(l.date)}）`:'選填，直接輸入公斤數'};
 const updTemp=()=>{$('tempClear').hidden=$('temp').value===''};
 const toMin=t=>{const m=/^(\d\d):(\d\d)$/.exec(t||'');return m?+m[1]*60+ +m[2]:null};
 const durMin=(s,e)=>{const a=toMin(s),b=toMin(e);if(a==null||b==null)return null;return (b-a+1440)%1440};
@@ -432,7 +444,7 @@ const numSort=a=>[...a].sort((x,y)=>(+x)-(+y));
 const addNum=(a,v)=>a.every((x,i)=>!i||+a[i-1]<=+x)?numSort([...a,v]):[...a,v];
 function renderPresets(){
   const on=k=>opts[k].filter(v=>isOn(k,v));
-  $('feedMlBox').innerHTML=on('feedMl').map(v=>`<button type="button" class="chip" data-set="${esc(v)}">${esc(v)}</button>`).join('')||'<span class="status">到「設定」新增快速選擇</span>';
+  $('feedMlBox').innerHTML=on('feedMl').map(v=>`<button type="button" class="chip" data-set="${esc(v)}">${esc(v)}</button>`).join('')+'<button type="button" class="chip addchip" data-open="feedMl">＋ 新增</button>';
   for(const p of document.querySelectorAll('[data-pside]'))
     p.innerHTML=on('pumpMl').map(v=>`<button type="button" class="chip" data-ps="${p.dataset.pside}" data-v="${esc(v)}">${esc(v)}</button>`).join('');
 }
@@ -470,11 +482,12 @@ function route(force){const v=force||({'#options':'options','#records':'records'
 function renderFilter(){
   const f=$('fAction'),v=f.value;
   const all=[...new Set([...opts.actions,...logs.filter(l=>l.kind==='act'&&l.action).map(l=>l.action)])];
-  f.innerHTML='<option value="">全部紀錄</option><option value="__act">只看動作</option><option value="__feed">只看喝奶</option>'+(kindOn('pump')||logs.some(l=>l.kind==='pump')?'<option value="__pump">只看擠母奶</option>':'')+'<option value="__temp">只看體溫</option>'+all.map(a=>`<option>${esc(a)}</option>`).join('');
+  f.innerHTML='<option value="">全部紀錄</option><option value="__act">只看動作</option><option value="__feed">只看喝奶</option>'+(kindOn('pump')||logs.some(l=>l.kind==='pump')?'<option value="__pump">只看擠母奶</option>':'')+'<option value="__temp">只看體溫</option><option value="__weight">只看體重</option>'+all.map(a=>`<option>${esc(a)}</option>`).join('');
   f.value=all.includes(v)||v.startsWith('__')?v:'';
 }
-const match=(l,fa)=>!fa||(fa==='__temp'?l.temp>0:fa.startsWith('__')?l.kind===fa.slice(2):l.kind==='act'&&l.action===fa);
+const match=(l,fa)=>!fa||(fa==='__temp'?l.temp>0:fa==='__weight'?l.weight>0:fa.startsWith('__')?l.kind===fa.slice(2):l.kind==='act'&&l.action===fa);
 function renderList(){
+  updWt();
   if(logTab==='stats')renderStats();
   const fa=$('fAction').value,fd=$('fDate').value;
   if(fd&&fd<SINCE&&!allLogs&&mode==='db'&&db&&db.fb)loadAll();
@@ -503,7 +516,7 @@ function renderList(){
       (l.note?`<div class="n">${esc(l.note)}</div>`:'')+
       `</div><div class="acts">${readOnly?'':`<button data-ed="${esc(l.id)}">修改</button><button data-del="${esc(l.id)}">刪除</button>`}</div></div>`;
       continue}
-    const tt=l.temp>0?`<span class="ml2 tmp">體溫 ${esc(fmtT(l.temp))} °C</span>`:'';
+    const tt=[l.temp>0?`<span class="ml2 tmp">體溫 ${esc(fmtT(l.temp))} °C</span>`:'',l.weight>0?`<span class="ml2 tmp">體重 ${esc(fmtW(l.weight))} kg</span>`:''].filter(Boolean).join(' · ');
     html+=`<div class="ent"><div class="t">${esc(l.time)}</div><div><div class="a">${l.action?esc(l.action)+(tt?' · ':''):tt?'':'註記'}${tt}</div>`+
       (l.reactions?.length?`<div class="r">${l.reactions.map(r=>`<span class="tag">${esc(r)}</span>`).join('')}</div>`:'')+
       (l.note?`<div class="n">${esc(l.note)}</div>`:'')+
@@ -517,7 +530,7 @@ const renderAll=()=>{renderOpts();renderFilter();renderList()};
 function resetForm(){
   editId=null;selA='';selR=new Set();selL={L:'',R:''};
   if(!opts.milks.includes(selM))selM=opts.milks[0]||'';
-  $('date').value=openDate;$('time').value=openTime;$('note').value='';$('ml').value='';$('burps').value='';selT='15';$('temp').value='';updTemp();
+  $('date').value=openDate;$('time').value=openTime;$('note').value='';$('ml').value='';$('burps').value='';selT='15';$('temp').value='';updTemp();$('weight').value='';updWt();
   $('endT').value='';$('mlL').value='';$('mlR').value='';updTot();updDur();
   for(const r of document.querySelectorAll('.add[data-for]'))r.hidden=true;
   $('editbar').hidden=true;$('save').textContent=saveTxt();renderOpts();
@@ -657,6 +670,9 @@ function renderStats(){
   const te=inR.filter(l=>l.temp>0).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   if(te.length){const la=te[te.length-1],hi=te.reduce((a,b)=>b.temp>=a.temp?b:a);
     h+=`<h2>體溫</h2><div class="tiles">${tile('最近一次',fmtT(la.temp),'°C',md(la.date)+' '+esc(la.time))}${tile('最高',fmtT(hi.temp),'°C',md(hi.date)+' '+esc(hi.time))}</div>`}
+  const wa=logs.filter(l=>l.weight>0).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)),wl=wa[wa.length-1],wb=wa[wa.length-2];
+  if(wl){const g=wb&&Math.round((wl.weight-wb.weight)*1000);
+    h+=`<h2>體重</h2><div class="tiles">${tile('最近一次',fmtW(wl.weight),'kg',md(wl.date)+' '+esc(wl.time))}${tile('比前一次',wb?(g>0?'+':g<0?'−':'')+Math.abs(g):'—',wb?'g':'',wb?`${md(wb.date)} 是 ${fmtW(wb.weight)} kg`:'再記一次就能比較')}</div>`}
   const oth={};for(const l of inR)if(l.kind==='act'&&l.action&&l.action!=='便便'&&l.action!=='尿尿'){const o=oth[l.action]??={n:0,last:''};o.n++;if(l.date+l.time>o.last)o.last=l.date+l.time}
   const ol=Object.entries(oth).sort((a,b)=>b[1].n-a[1].n);
   if(ol.length)h+=`<h2>其他動作</h2><div class="tbl"><table><tr><th>動作</th><th>次數</th><th>最近一次</th></tr>${ol.map(([a,o])=>`<tr><td>${esc(a)}</td><td>${o.n}</td><td>${md(o.last)} ${esc(o.last.slice(10))}</td></tr>`).join('')}</table></div>`;
@@ -720,6 +736,8 @@ document.addEventListener('click',async ev=>{
   const pm=ev.target.closest('[data-ml]');
   const tp=ev.target.closest('[data-tmp]');
   if(tp){const v=parseFloat($('temp').value);$('temp').value=Number.isFinite(v)?fmtT(Math.max(30,Math.min(45,v+(+tp.dataset.tmp)/10))):TEMP0;updTemp();return}
+  const wp=ev.target.closest('[data-wt]');   // 空白時先帶入上次的體重；從來沒記過就讓人直接輸入
+  if(wp){const i=$('weight'),v=parseFloat(i.value),l=lastWt();if(Number.isFinite(v))i.value=fmtW(Math.max(.3,Math.min(40,v+(+wp.dataset.wt)/100)));else if(l)i.value=fmtW(l.weight);else i.focus();updWt();return}
   const bp=ev.target.closest('[data-burp]');   // 空白＝沒記；0 再按 − 會回到空白
   if(bp){const i=$('burps'),n=(i.value===''?0:+i.value)+(+bp.dataset.burp);i.value=n<0?'':Math.min(99,n);return}
   if(pm){$('ml').value=Math.max(0,Math.min(999,(+$('ml').value||0)+(+pm.dataset.ml)));return}
@@ -739,23 +757,23 @@ document.addEventListener('click',async ev=>{
       selL={L:l.lumpL||(l.lumpR?'':l.lump)||'',R:l.lumpR||''};
       for(const v of [selL.L,selL.R])if(v&&!opts.lumps.includes(v))opts.lumps.push(v)}
     else if(l.kind==='feed'){setKind('feed');selM=l.milk;$('ml').value=l.ml||'';selT=l.mins!=null?String(l.mins):'';$('burps').value=l.burps??'';if(l.milk&&!opts.milks.includes(l.milk))opts.milks.push(l.milk)}
-    else{setKind('act');selA=l.action||'';selR=new Set(l.reactions||[]);$('temp').value=l.temp>0?fmtT(l.temp):'';updTemp();
+    else{setKind('act');selA=l.action||'';selR=new Set(l.reactions||[]);$('temp').value=l.temp>0?fmtT(l.temp):'';updTemp();$('weight').value=l.weight>0?fmtW(l.weight):'';updWt();
     if(l.action&&!opts.actions.includes(l.action))opts.actions.push(l.action)}
     $('editbar').hidden=false;$('save').textContent='更新紀錄';renderOpts();
     goView('main');return}
   const d1=ev.target.closest('[data-del]');
-  if(d1){const l=logs.find(x=>x.id===d1.dataset.del);if(l&&await ask(`刪除 ${l.date} ${l.time}「${l.kind==='pump'?'擠母奶':l.kind==='feed'?'喝奶':l.action||(l.temp>0?'體溫 '+fmtT(l.temp)+'°C':'註記：'+(l.note.length>20?l.note.slice(0,20)+'…':l.note))}」這筆紀錄？`)){await delLog(l.id);toast('已刪除')}}
+  if(d1){const l=logs.find(x=>x.id===d1.dataset.del);if(l&&await ask(`刪除 ${l.date} ${l.time}「${l.kind==='pump'?'擠母奶':l.kind==='feed'?'喝奶':l.action||(l.temp>0?'體溫 '+fmtT(l.temp)+'°C':l.weight>0?'體重 '+fmtW(l.weight)+' kg':'註記：'+(l.note.length>20?l.note.slice(0,20)+'…':l.note))}」這筆紀錄？`)){await delLog(l.id);toast('已刪除')}}
 });
 function pickAmt(o,off){for(const x of opts.amounts)selR.delete(x);if(!off)selR.add(o)}
 function addOpt(k,sInp){
   const fromSettings=!!sInp;
-  const inp=sInp||$({actions:'newAction',amounts:'newAmount',milks:'newMilk',lumps:'newLump',feedMins:'newMins'}[k]);let v=inp.value.trim();
+  const inp=sInp||$({actions:'newAction',amounts:'newAmount',milks:'newMilk',lumps:'newLump',feedMins:'newMins',feedMl:'newFeedMl'}[k]);let v=inp.value.trim();
   if(!v)return;
   if(NUMK.has(k)){const n=Math.round(+v),mx=k==='feedMins'?180:999;if(!(n>0&&n<=mx)){toast(`請輸入 1–${mx} 的數字`);return}v=String(n)}
   if(!opts[k].includes(v))opts[k]=NUMK.has(k)?addNum(opts[k],v):[...opts[k],v];
   opts.off[k]=opts.off[k].filter(x=>x!==v);   // 新增的選項自動勾選
   saveOpts();
-  if(!fromSettings){if(k==='actions')selA=v;else if(k==='milks')selM=v;else if(k==='lumps')selL[lumpSide]=v;else if(k==='feedMins')selT=v;else pickAmt(v)}
+  if(!fromSettings){if(k==='actions')selA=v;else if(k==='milks')selM=v;else if(k==='lumps')selL[lumpSide]=v;else if(k==='feedMins')selT=v;else if(k==='feedMl')$('ml').value=v;else pickAmt(v)}
   inp.value='';renderChips(k);renderFilter();
   if(!fromSettings){const row=document.querySelector(`.add[data-for="${k}"]`);if(row)row.hidden=true}
   if(fromSettings){renderSettings();const n=$('sAdd-'+k);if(n)n.focus()}
@@ -800,11 +818,13 @@ addEventListener('keydown',e=>{
 for(const b of document.querySelectorAll('[data-otab]'))b.onclick=()=>{optTab=b.dataset.otab;renderSettings()};
 for(const id of ['mlL','mlR'])$(id).addEventListener('input',updTot);
 $('temp').addEventListener('input',updTemp);
+$('weight').addEventListener('input',updWt);
+$('wtClear').onclick=()=>{$('weight').value='';updWt()};
 $('tempClear').onclick=()=>{$('temp').value='';updTemp()};
 $('endNow').onclick=()=>{$('endT').value=nowT();updDur()};
 for(const id of ['time','endT'])$(id).addEventListener('input',updDur);
 for(const id of ['date','time','endT'])$(id).addEventListener('click',e=>{try{e.target.showPicker()}catch(_){}});
-for(const [id,k] of [['newAction','actions'],['newAmount','amounts'],['newMilk','milks'],['newLump','lumps'],['newMins','feedMins']])
+for(const [id,k] of [['newAction','actions'],['newAmount','amounts'],['newMilk','milks'],['newLump','lumps'],['newMins','feedMins'],['newFeedMl','feedMl']])
   $(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addOpt(k)}});
 document.addEventListener('change',e=>{
   const kc=e.target.closest('[data-kon]');
@@ -845,9 +865,11 @@ $('form').addEventListener('submit',async e=>{
   }else{
     const tv=$('temp').value.trim(),t=tv===''?null:parseFloat(tv);
     if(t!=null&&!(t>=30&&t<=45)){toast('請填 30–45 度之間的體溫');return}
-    if(!selA&&t==null&&!base.note){toast('請選一個動作、填體溫或寫註記');return}
-    if(!selA&&t==null&&selR.size){toast('選了份量，請再選一個動作');return}
-    rec={...base,kind:'act',action:selA,temp:t==null?null:Math.round(t*10)/10,reactions:[...selR]};
+    const wv=$('weight').value.trim(),wt=wv===''?null:parseFloat(wv);
+    if(wt!=null&&!(wt>=.3&&wt<=40)){toast('體重請填公斤，例如 4.25');return}
+    if(!selA&&t==null&&wt==null&&!base.note){toast('請選一個動作、填體溫或體重，或寫註記');return}
+    if(!selA&&t==null&&wt==null&&selR.size){toast('選了份量，請再選一個動作');return}
+    rec={...base,kind:'act',action:selA,temp:t==null?null:Math.round(t*10)/10,weight:wt==null?null:Math.round(wt*1000)/1000,reactions:[...selR]};
   }
   if(!rec.date||!rec.time){toast('請填日期和時間');return}
   $('save').disabled=true;const ok=await saveLog(rec);$('save').disabled=readOnly;
@@ -859,23 +881,23 @@ $('fClear').onclick=()=>{$('fAction').value='';$('fDate').value='';onFilter()};
 $('copy').addEventListener('click',async()=>{
   const rows=[...logs].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   const q=s=>{s=String(s??'');return /[\t\n"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  const H=['日期','時間','結束','類型','動作／奶','份量／硬塊','ml','左ml','右ml','分鐘','拍嗝','體溫','備註'];
-  const row=l=>l.kind==='pump'?[l.date,l.time,l.end,'擠母奶','',(l.lumpL||l.lumpR)?[l.lumpL&&'左:'+l.lumpL,l.lumpR&&'右:'+l.lumpR].filter(Boolean).join(' '):l.lump,(l.left||0)+(l.right||0),l.left,l.right,durMin(l.time,l.end)??'','','',l.note]
-    :l.kind==='feed'?[l.date,l.time,'','喝奶',l.milk,'',l.ml,'','',l.mins??'',l.burps??'','',l.note]
-    :[l.date,l.time,'','動作',l.action||(l.temp>0?'':'註記'),(l.reactions||[]).join('、'),'','','','','',l.temp>0?fmtT(l.temp):'',l.note];
+  const H=['日期','時間','結束','類型','動作／奶','份量／硬塊','ml','左ml','右ml','分鐘','拍嗝','體溫','體重','備註'];
+  const row=l=>l.kind==='pump'?[l.date,l.time,l.end,'擠母奶','',(l.lumpL||l.lumpR)?[l.lumpL&&'左:'+l.lumpL,l.lumpR&&'右:'+l.lumpR].filter(Boolean).join(' '):l.lump,(l.left||0)+(l.right||0),l.left,l.right,durMin(l.time,l.end)??'','','','',l.note]
+    :l.kind==='feed'?[l.date,l.time,'','喝奶',l.milk,'',l.ml,'','',l.mins??'',l.burps??'','','',l.note]
+    :[l.date,l.time,'','動作',l.action||(l.temp>0||l.weight>0?'':'註記'),(l.reactions||[]).join('、'),'','','','','',l.temp>0?fmtT(l.temp):'',l.weight>0?fmtW(l.weight):'',l.note];
   const txt=[H.join('\t'),...rows.map(l=>row(l).map(q).join('\t'))].join('\n');
   try{await navigator.clipboard.writeText(txt);toast(`已複製 ${rows.length} 筆，可貼到試算表`)}catch(e){toast('無法複製')}
 });
 
 // ---------- 匯入：掃描紙本（用使用者自己的 AI）或 CSV／Excel，核對後才存檔 ----------
-let imp=null,impImg=null,impTurn=0;      // imp：正在核對的 {bid,rows,cut}
+let imp=null,impImg=false;      // imp：正在核對的 {bid,rows,cut}
 const impKey=k=>LS+'.'+k+(db&&db.bid?'.'+db.bid:''),impGet=k=>{try{return JSON.parse(localStorage.getItem(impKey(k)))}catch(e){return null}},impSet=(k,v)=>{try{localStorage.setItem(impKey(k),JSON.stringify(v))}catch(e){}};
 const IMP_RULES='配 = 明治\n只寫數字 = 母奶\n尿欄畫線 = 尿尿\n便欄畫線 = 便便\n少 = 微量\n多 = 炸裂\n超多 = 炸裂，備註寫「超多」\n丅 = 尿尿和便便各一筆';
 const IMP_T={feed:'喝奶',act:'動作',pump:'擠母奶'};
 // CSV 欄位；讀檔時也認得「複製成表格」和舊 Excel 的欄位名稱
-const IMP_COL=[['date','日期'],['time','時間'],['type','類型'],['milk','奶的種類'],['ml','奶量ml'],['mins','餵食分鐘'],['burps','拍嗝次數'],['action','動作'],['amount','份量'],['temp','體溫'],['end','結束時間'],['left','左ml'],['right','右ml'],['note','備註'],['raw','照片原文'],['check','要確認']];
+const IMP_COL=[['date','日期'],['time','時間'],['type','類型'],['milk','奶的種類'],['ml','奶量ml'],['mins','餵食分鐘'],['burps','拍嗝次數'],['action','動作'],['amount','份量'],['temp','體溫'],['weight','體重kg'],['end','結束時間'],['left','左ml'],['right','右ml'],['note','備註'],['raw','照片原文'],['check','要確認']];
 const impCols=()=>IMP_COL.filter(([k])=>kindOn('pump')||!['end','left','right'].includes(k));
-const IMP_AL={'開始時間':'time','結束':'end','種類':'milk','奶種':'milk','奶量':'ml','ml':'ml','毫升':'ml','分鐘':'mins','餵食時間':'mins','拍嗝':'burps','動作/奶':'am','份量/硬塊':'amount','體溫°c':'temp','左邊ml':'left','右邊ml':'right','註記':'note','原文':'raw','確認':'check'};
+const IMP_AL={'開始時間':'time','結束':'end','種類':'milk','奶種':'milk','奶量':'ml','ml':'ml','毫升':'ml','分鐘':'mins','餵食時間':'mins','拍嗝':'burps','動作/奶':'am','份量/硬塊':'amount','體溫°c':'temp','體重':'weight','體重公斤':'weight','左邊ml':'left','右邊ml':'right','註記':'note','原文':'raw','確認':'check'};
 for(const [k,t] of IMP_COL)IMP_AL[t]=k;
 const impHead=c=>IMP_AL[String(c??'').toLowerCase().replace(/[\s()（）\ufeff]/g,'').replace('／','/')]||'';
 function impPrompt(direct){
@@ -890,7 +912,7 @@ ${impCols().map(c=>c[1]).join(',')}
 - 時間：24 小時制 HH:MM。
 - 類型：「喝奶」「動作」${pu?'「擠母奶」':''}其中一個；看不出來就留空。
 - 喝奶才填：奶的種類（${L('milks')}）、奶量ml、餵食分鐘、拍嗝次數，數字不加單位。
-- 動作才填：動作（${L('actions')}）、份量（${L('amounts')}）、體溫。${pu?'\n- 擠母奶才填：時間是開始時間，另外填結束時間、左ml、右ml。':''}
+- 動作才填：動作（${L('actions')}）、份量（${L('amounts')}）、體溫、體重kg（公斤，寫公克就換算成公斤）。${pu?'\n- 擠母奶才填：時間是開始時間，另外填結束時間、左ml、右ml。':''}
 - 備註：照片上寫的其他補充。
 - 照片原文：照片上這一行原本的字，照抄。
 - 要確認：只有真的猜得很沒把握時，才簡短寫出猜測的理由；其他都留空。
@@ -971,15 +993,15 @@ const impDate=v=>{let t=String(v??'').replace(/[年月]/g,'/').replace(/^\s*(\d{
 function impRow(x){
   const s=(k,n=40)=>x[k]==null||typeof x[k]==='object'?'':String(x[k]).trim().slice(0,n),ty=s('type');
   let kind=/擠/.test(ty)?'pump':/奶/.test(ty)?'feed':/動作/.test(ty)?'act':'';if(!kind&&!ty)kind=s('action')?'act':impNum(x.ml)&&s('milk')?'feed':'';
-  return{raw:s('raw',200),check:s('check',200),date:impDate(x.date),time:impTime(x.time),kind,milk:s('milk',20),ml:impNum(x.ml),mins:impNum(x.mins),burps:impNum(x.burps),action:s('action',20),amount:s('amount',20),temp:impNum(x.temp),end:impTime(x.end),left:impNum(x.left),right:impNum(x.right),lumpL:s('lumpL',20),lumpR:s('lumpR',20),lump:s('lump',20),note:s('note',200),on:false,open:false};
+  return{raw:s('raw',200),check:s('check',200),date:impDate(x.date),time:impTime(x.time),kind,milk:s('milk',20),ml:impNum(x.ml),mins:impNum(x.mins),burps:impNum(x.burps),action:s('action',20),amount:s('amount',20),temp:impNum(x.temp),weight:(v=>+v>=300?String(+v/1000):v)(impNum(x.weight)),end:impTime(x.end),left:impNum(x.left),right:impNum(x.right),lumpL:s('lumpL',20),lumpR:s('lumpR',20),lump:s('lump',20),note:s('note',200),on:false,open:false};
 }
-const impName=l=>l.kind==='feed'?`喝奶 ${l.milk} ${l.ml} ml`:l.kind==='pump'?'擠母奶':l.kind==='act'?l.action||(+l.temp>0?'體溫 '+l.temp+'°C':'註記'):'';
+const impName=l=>l.kind==='feed'?`喝奶 ${l.milk} ${l.ml} ml`:l.kind==='pump'?'擠母奶':l.kind==='act'?l.action||(+l.temp>0?'體溫 '+l.temp+'°C':+l.weight>0?'體重 '+fmtW(+l.weight)+' kg':'註記'):'';
 // 缺的（不能匯入）
 function impErr(r){
   const e=[],n=(v,a,b)=>+v>=a&&+v<=b;
   if(!r.date)e.push('日期');if(!r.time)e.push('時間');if(!r.kind)e.push('類型');
   if(r.kind==='feed'){if(!r.milk)e.push('奶的種類');if(!n(r.ml,1,999))e.push('奶量')}
-  if(r.kind==='act'){if(r.temp&&!n(r.temp,30,45))e.push('30–45 度的體溫');else if(!r.action&&(r.amount||!r.temp&&!r.note))e.push('動作')}
+  if(r.kind==='act'){if(r.temp&&!n(r.temp,30,45))e.push('30–45 度的體溫');else if(r.weight&&!n(r.weight,.3,40))e.push('0.3–40 公斤的體重');else if(!r.action&&(r.amount||!r.temp&&!r.weight&&!r.note))e.push('動作')}
   if(r.kind==='pump'){if(!r.end)e.push('結束時間');if(!(+r.left+ +r.right>0)||+r.left>999||+r.right>999)e.push('左或右的 ml')}
   return e;
 }
@@ -988,7 +1010,7 @@ function impWarn(r,i){
   const w=[],m=toMin(r.time);
   if(r.date&&r.time&&r.kind){
     const d=logs.find(l=>{if(l.date!==r.date||l.kind!==r.kind||toMin(l.time)==null)return false;const g=Math.abs(toMin(l.time)-m);
-      return r.kind==='act'?l.action===r.action&&g<=5&&(!!r.action||(l.temp||0)===+r.temp&&l.note===r.note):g===0||g<=10&&(r.kind==='pump'||l.ml===+r.ml)});
+      return r.kind==='act'?l.action===r.action&&g<=5&&(!!r.action||(l.temp||0)===+r.temp&&(l.weight||0)===+r.weight&&l.note===r.note):g===0||g<=10&&(r.kind==='pump'||l.ml===+r.ml)});
     if(d)w.push(`可能重複，已經有 ${d.time} ${impName(d)}`);
     if(imp.rows.slice(0,i).some(q=>q.date===r.date&&q.time===r.time&&q.kind===r.kind&&impName(q)===impName(r)))w.push('和上面的一筆相同');
     if(new Date(r.date+'T'+r.time)>Date.now()+6e4)w.push('時間還沒到');
@@ -1002,11 +1024,11 @@ function impFields(r,i){
   const S=(k,l,a,none)=>`<label class="f">${l}<select data-f="${k}">${[...(none!=null?['']:[]),...a,...(r[k]&&!a.includes(r[k])?[r[k]]:[])].map(v=>`<option value="${esc(v)}"${v===r[k]?' selected':''}>${esc(v||none)}</option>`).join('')}</select></label>`;
   return `<label class="f full">類型<select data-f="kind"><option value="">請選擇</option>${Object.keys(IMP_T).filter(k=>kindOn(k)||k===r.kind).map(k=>`<option value="${k}"${k===r.kind?' selected':''}>${IMP_T[k]}</option>`).join('')}</select></label>${F('date','日期','date')}${F('time',r.kind==='pump'?'開始時間':'時間','time')}`
    +(r.kind==='feed'?S('milk','奶的種類',opts.milks,'請選擇')+F('ml','奶量 ml','number',N)+F('mins','餵食分鐘','number',N)+F('burps','拍嗝次數','number',N)
-    :r.kind==='act'?S('action','動作',opts.actions,'沒有')+S('amount','份量',opts.amounts,'沒有')+F('temp','體溫','number','inputmode="decimal" step="0.1"')
+    :r.kind==='act'?S('action','動作',opts.actions,'沒有')+S('amount','份量',opts.amounts,'沒有')+F('temp','體溫','number','inputmode="decimal" step="0.1"')+F('weight','體重 kg','number','inputmode="decimal" step="any"')
     :r.kind==='pump'?F('end','結束時間','time')+F('left','左邊 ml','number',N)+F('right','右邊 ml','number',N):'')
    +`<label class="f full">備註<input type="text" data-f="note" maxlength="200" value="${esc(r.note)}"></label>`;
 }
-const impTxt=r=>`<b>${r.date?md(r.date):'?/?'} ${esc(r.time||'--:--')}</b> ${esc([impName(r)||'沒有內容',r.kind==='act'?r.amount:'',r.kind==='feed'&&r.mins?r.mins+' 分鐘':'',r.kind==='feed'&&r.burps?'拍嗝 '+r.burps+' 次':'',r.kind==='act'&&r.action&&r.temp?r.temp+'°C':'',r.kind==='pump'?`左 ${+r.left}、右 ${+r.right} ml`:''].filter(Boolean).join(' · '))}${r.note?`<br><small>備註：${esc(r.note)}</small>`:''}`;
+const impTxt=r=>`<b>${r.date?md(r.date):'?/?'} ${esc(r.time||'--:--')}</b> ${esc([impName(r)||'沒有內容',r.kind==='act'?r.amount:'',r.kind==='feed'&&r.mins?r.mins+' 分鐘':'',r.kind==='feed'&&r.burps?'拍嗝 '+r.burps+' 次':'',r.kind==='act'&&r.action&&r.temp?r.temp+'°C':'',r.kind==='act'&&+r.weight&&(r.action||+r.temp)?'體重 '+fmtW(+r.weight)+' kg':'',r.kind==='pump'?`左 ${+r.left}、右 ${+r.right} ml`:''].filter(Boolean).join(' · '))}${r.note?`<br><small>備註：${esc(r.note)}</small>`:''}`;
 function impDraw(){
   $('impRows').innerHTML=imp.rows.map((r,i)=>`<div class="irow" data-i="${i}"><div class="hd"><label><input type="checkbox"><span class="s"></span></label><button type="button" class="link" data-iopen aria-expanded="${r.open}">${r.open?'收合':'修改'}</button></div>${r.raw?`<p class="raw">原文：${esc(r.raw)}</p>`:''}<p class="w"></p><div class="fs"${r.open?'':' hidden'}>${r.open?impFields(r,i):''}</div></div>`).join('');impHeads();
 }
@@ -1097,9 +1119,9 @@ function impShow(){
   $('impBats').innerHTML=b.length?`<section class="card"><h2>最近匯入</h2>${b.map((x,i)=>`<div class="ibat"><span>${md(x.day)} 匯入 ${x.ids.length} 筆<br><small class="hint">${esc(x.span)}</small></span><button type="button" class="link" data-iundo="${i}">整批復原</button></div>`).join('')}</section>`:'';
   $('impPh').hidden=!imp||!impImg;if(imp)impDraw();
 }
-function impPaint(){
-  const c=$('impCv'),w=impImg.naturalWidth,h=impImg.naturalHeight,k=Math.min(1,2000/Math.max(w,h)),W=Math.round(w*k),H=Math.round(h*k),q=impTurn%2;
-  c.width=q?H:W;c.height=q?W:H;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(impTurn*Math.PI/2);x.drawImage(impImg,-W/2,-H/2,W,H);
+function impPaint(src,w,h){
+  const c=$('impCv'),k=Math.min(1,2000/Math.max(w,h));
+  c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);
 }
 $('toImp').onclick=()=>goView('import');$('backImp').onclick=()=>goView('records');
 $('impRules').addEventListener('input',()=>{impSet('rules',$('impRules').value);if(!$('impPrompt').hidden)$('impPrompt').value=impPrompt()});
@@ -1112,12 +1134,37 @@ $('impClaude').onclick=()=>{impCp().then(impCpMsg)};
 // 分享要緊接在按下按鈕之後，所以複製不等它完成
 $('impShare').onclick=async()=>{const t=impPrompt();try{navigator.clipboard.writeText(t).then(()=>{impCopied=true},()=>{})}catch(e){}
   try{await navigator.share({files:[impJpg],text:t});impCopied=true}catch(e){if(e&&e.name==='AbortError')return;$('impShare').hidden=true;$('impClaude').hidden=false;toast('這支手機不能直接傳，請改用下面的按鈕')}};
-$('impShot').onclick=()=>$('impCam').click();$('impPick').onclick=()=>$('impFile').click();
+// 直接在網頁裡拍：不切去相機 App，網頁才不會因為記憶體不足被手機關掉
+let camS=null,camRun=0,camShot=false;
+const camOff=()=>{if(camS)for(const t of camS.getTracks())t.stop();camS=null;$('camV').srcObject=null};
+function camStop(){camRun++;camOff();$('camV').hidden=$('camC').hidden=true;$('camC').width=$('camC').height=1;$('cam').classList.remove('on');document.documentElement.style.overflow=''}
+async function camOpen(){
+  const run=++camRun,v=$('camV'),msg=t=>{$('camMsg').textContent=t};camOff();camShot=false;
+  $('camC').hidden=true;v.hidden=true;$('camGo').textContent='拍照';$('camGo').disabled=true;$('camNo').textContent='取消';$('cam').classList.add('on');document.documentElement.style.overflow='hidden';msg('正在打開相機…');
+  let s;try{s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:3840},height:{ideal:2160}},audio:false})}
+  catch(e){if(run===camRun)msg(e&&e.name==='NotAllowedError'?'沒有相機權限。請允許這個網頁使用相機，或按下面「改用手機的相機」。':'打不開相機，請按下面「改用手機的相機」。');return}
+  if(run!==camRun){for(const t of s.getTracks())t.stop();return}
+  camS=s;v.srcObject=s;v.hidden=false;try{await s.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
+  try{await v.play()}catch(e){}
+  for(let i=0;i<50&&run===camRun&&!v.videoWidth;i++)await new Promise(r=>setTimeout(r,100));
+  if(run!==camRun)return;if(!v.videoWidth){msg('相機沒有畫面，請按下面「改用手機的相機」。');return}
+  msg('整頁放進畫面，字看清楚再按拍照');$('camGo').disabled=false;$('camGo').focus();
+}
+$('camGo').onclick=async()=>{const c=$('camC'),v=$('camV');
+  if(camShot){$('camGo').disabled=true;try{await impTake(c,c.width,c.height)}catch(e){toast('這張沒有存好，請再拍一次')}camStop();return}
+  c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);camShot=true;camOff();v.hidden=true;c.hidden=false;$('camMsg').textContent='字看得清楚嗎？';$('camGo').textContent='用這張';$('camNo').textContent='重拍'};
+$('camNo').onclick=()=>camShot?camOpen():camStop();$('camAlt').onclick=()=>{camStop();$('impCam').click()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&camS)camStop()});addEventListener('hashchange',camStop);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('cam').classList.contains('on'))camStop()});
+$('impShot').onclick=()=>!window.claude&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia?camOpen():$('impCam').click();$('impPick').onclick=()=>$('impFile').click();
+async function impTake(src,w,h){
+  impPaint(src,w,h);impImg=true;
+  const b=await new Promise(r=>$('impCv').toBlob(r,'image/jpeg',.88));if(!b)throw 0;impJpg=new File([b],'寶寶紀錄.jpg',{type:'image/jpeg'});   // 重新存成 JPG，也順便去掉拍攝地點
+  $('impPic').hidden=false;$('impPic').textContent='已選好照片。要換一張，再按一次上面的按鈕。';impMan=false;impGo(impGet('rules')==null?2:3,true);impNow();
+}
 for(const id of ['impCam','impFile'])$(id).onchange=async()=>{const f=$(id).files[0];$(id).value='';if(!f)return;const i=new Image(),u=URL.createObjectURL(f);
-  try{i.src=u;await i.decode();impImg=i;impTurn=0;impPaint();
-    const b=await new Promise(r=>$('impCv').toBlob(r,'image/jpeg',.88));impJpg=b&&new File([b],'寶寶紀錄.jpg',{type:'image/jpeg'});   // 重新存成 JPG，也順便去掉拍攝地點
-    $('impPic').hidden=false;$('impPic').textContent='已選好照片。要換一張，再按一次上面的按鈕。';impMan=false;impGo(impGet('rules')==null?2:3,true);impNow()}
-  catch(e){toast('讀不到這張照片，請換一張')}finally{URL.revokeObjectURL(u)}};
+  try{i.src=u;await i.decode();await impTake(i,i.naturalWidth,i.naturalHeight)}
+  catch(e){toast('讀不到這張照片，請換一張')}finally{URL.revokeObjectURL(u);i.src=''}};
 // claude.ai 裡直接讀
 $('impAsk').onclick=()=>impAsk();
 async function impAsk(){
@@ -1152,7 +1199,8 @@ $('impTpl').onclick=async()=>{
   const t='\ufeff'+[C.map(c=>c[1]),...R.map(r=>C.map(([k])=>k==='check'?'這列是範例，請刪掉':String(r[k]??'')))].map(r=>r.map(q).join(',')).join('\r\n')+'\r\n',b=new Blob([t],{type:'text/csv'}),n='寶寶紀錄_匯入範本.csv';
   if(window.claude){let d=null;try{d=await window.claude.use('downloads');if(d)await d.save({filename:n,data:b})}catch(e){}if(!d)toast('這裡不能下載檔案');return}
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
-$('impRot').onclick=()=>{impTurn=(impTurn+1)%4;impPaint()};
+$('impRot').onclick=()=>{const c=$('impCv'),o=document.createElement('canvas');o.width=c.width;o.height=c.height;o.getContext('2d').drawImage(c,0,0);
+  c.width=o.height;c.height=o.width;const x=c.getContext('2d');x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(o,0,0)};
 $('impBig').onclick=()=>{const b=$('impBox').classList.toggle('big');$('impBig').textContent=b?'縮小':'放大'};
 $('impSteps').onclick=e=>{const b=e.target.closest('[data-istep]');if(b&&!b.disabled)impGo(+b.dataset.istep,true)};
 $('impPrev').onclick=()=>impGo(impAt-1,true);
@@ -1190,7 +1238,7 @@ function impRec(r,id,at){
   const b={id,date:r.date,time:r.time,note:r.note,at},n=v=>v===''?null:Math.round(+v);
   return r.kind==='feed'?{...b,kind:'feed',milk:r.milk,ml:n(r.ml),mins:n(r.mins),burps:n(r.burps)}
     :r.kind==='pump'?{...b,kind:'pump',end:r.end,left:n(r.left)||0,right:n(r.right)||0,lumpL:r.lumpL,lumpR:r.lumpR,...(r.lump?{lump:r.lump}:{})}
-    :{...b,kind:'act',action:r.action,temp:r.temp===''?null:Math.round(+r.temp*10)/10,reactions:r.amount?r.amount.split('、'):[]};
+    :{...b,kind:'act',action:r.action,temp:r.temp===''?null:Math.round(+r.temp*10)/10,weight:r.weight===''?null:Math.round(+r.weight*1000)/1000,reactions:r.amount?r.amount.split('、'):[]};
 }
 $('impGo').onclick=async()=>{
   if(!imp||readOnly||(db&&db.bid||'')!==imp.bid)return;const rows=imp.rows.filter(r=>r.on&&!impErr(r).length);if(!rows.length)return;
@@ -1226,7 +1274,7 @@ $('status').textContent='連線中…';
   if(db.fb&&GEM_KEY&&(db.boss||db.bid===GEM_BABY))impGem(db.cfg);
   // 直接開在匯入頁時，連上後才知道是哪個寶寶，要換成那個寶寶記住的寫法和批次
   if(!$('viewImp').hidden){const a=impAt,R=$('impRules'),v=document.activeElement===R?R.value:null;if(imp)imp.bid=db.bid||'';
-    impOpen();if(v!==null){R.value=v;impSet('rules',v)}if(impImg&&a>1){impAt=a;impStep()}}
+    impOpen();if(v!==null){R.value=v;impSet('rules',v)}if(impImg&&a>1){impAt=a===2&&impGet('rules')!=null?3:a;impStep();impNow()}}
   if(db.fb){logs=[];renderList();watchBaby()}
   const timer=setTimeout(()=>{if(!got)$('status').textContent='暫時連不上，資料可能不是最新。'},10000);
   db.doc('config/options').onSnapshot(s=>{
@@ -1240,7 +1288,7 @@ $('status').textContent='連線中…';
     const first=!got&&!s.metadata.fromCache;
     if(!s.metadata.fromCache){got=true;clearTimeout(timer);$('status').textContent=db.fb?syncTxt():'已同步，家人可一起記錄。';synced=true}
     logs=s.docs.map(d=>{const x=d.data();return{id:d.id,kind:normKind(x.kind),end:String(x.end||''),left:Math.max(0,+x.left||0),right:Math.max(0,+x.right||0),lump:String(x.lump||''),lumpL:String(x.lumpL||''),lumpR:String(x.lumpR||''),date:String(x.date||''),time:String(x.time||''),action:String(x.action||''),
-      reactions:Array.isArray(x.reactions)?x.reactions.map(String):[],milk:String(x.milk||''),ml:Math.max(0,+x.ml||0),mins:Number.isFinite(x.mins)?Math.max(0,x.mins):null,burps:Number.isFinite(x.burps)?Math.max(0,x.burps):null,temp:x.temp!=null&&Number.isFinite(+x.temp)?+x.temp:0,note:String(x.note||''),at:+x.at||0}});
+      reactions:Array.isArray(x.reactions)?x.reactions.map(String):[],milk:String(x.milk||''),ml:Math.max(0,+x.ml||0),mins:Number.isFinite(x.mins)?Math.max(0,x.mins):null,burps:Number.isFinite(x.burps)?Math.max(0,x.burps):null,temp:x.temp!=null&&Number.isFinite(+x.temp)?+x.temp:0,weight:Math.max(0,+x.weight||0),note:String(x.note||''),at:+x.at||0}});
     renderFilter();renderKinds();renderList();
     if(first&&db.fb)offerMigrate();
   },e=>{clearTimeout(timer);
@@ -1355,7 +1403,7 @@ document.addEventListener('click',async ev=>{
   const go=['nbGo','jcGo','delGo'].includes(id)?ev.target:null;
   try{
     if(sw){const to=sw.dataset.baby;if(to===db.bid)return;
-      const dirty=$('note').value||$('ml').value||$('mlL').value||$('mlR').value||$('temp').value||selA||editId;
+      const dirty=$('note').value||$('ml').value||$('mlL').value||$('mlR').value||$('temp').value||$('weight').value||selA||editId;
       if(!dirty||await ask('還沒儲存的內容會清掉，要切換寶寶嗎？','切換'))db.switchTo(to);return}
     const m={nbOpen:'new',jcOpen:'join',delOpen:'del'}[id];
     if(m){addMode=addMode===m?'':m;renderMembers();$({new:'nbName',join:'jcCode',del:'delName'}[m])?.focus();return}
