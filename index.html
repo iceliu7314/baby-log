@@ -93,7 +93,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .tl{list-style:none;margin:14px 0 0;padding:0;position:relative}.tl::before{content:"";position:absolute;left:87px;top:12px;bottom:12px;width:2px;background:var(--line)}
 .tl li{display:grid;grid-template-columns:76px 24px minmax(0,1fr);align-items:start;position:relative}
 .tl .tt{text-align:right;font-weight:700;font-size:16px;line-height:30px;white-space:nowrap;font-variant-numeric:tabular-nums}.tl .tt small{font-size:12px;font-weight:400;color:var(--mute);margin-right:3px}
-.tl .dot{width:14px;height:14px;border-radius:50%;margin:8px auto 0;border:3px solid var(--mute);background:var(--bg);box-shadow:0 0 0 3px var(--bg)}.tl .dot.feed{background:var(--acc);border-color:var(--acc)}.tl .dot.pump{border-color:var(--acc)}.tl .dot.poo{background:var(--ink);border-color:var(--ink)}.tl .dot.now{width:8px;height:8px;margin-top:11px;border:0;background:var(--mute)}
+.tl .dot{width:14px;height:14px;border-radius:50%;margin:8px auto 0;border:3px solid var(--mute);background:var(--bg);box-shadow:0 0 0 3px var(--bg)}.tl .dot.feed{width:24px;height:30px;margin:0;padding:2px;border:0;border-radius:0;box-shadow:none;color:var(--acc)}.tl .dot svg{display:block}.tl .dot.pump{border-color:var(--acc)}.tl .dot.poo{background:var(--ink);border-color:var(--ink)}.tl .dot.now{width:8px;height:8px;margin-top:11px;border:0;background:var(--mute)}
 .tl .tx{padding:3px 0 3px 8px;line-height:24px;overflow-wrap:anywhere}.tl .tx b{font-weight:700}.tl .tx small{display:block;color:var(--mute);font-size:14px;line-height:20px}.tl .tx small small{display:inline;margin-right:2px}
 .tl .gap{align-items:center}.tl .gap span{grid-column:3;padding-left:8px;font-size:13px;color:var(--mute)}
 .tl .tday{display:block;background:var(--soft);border-radius:14px;padding:8px 14px;margin:12px 0 8px;z-index:1}.tl .tday h2{font-size:16px;margin:0}.tl .tday small{color:var(--mute);font-size:14px}
@@ -697,6 +697,7 @@ $('stats').addEventListener('click',e=>{
   const c=e.target.closest('[data-day]');if(c){statSel=c.dataset.day;renderStats()}});
 // ---------- 時間軸：今天加前 7 天，從新到舊連成一條；每按一次再往前 7 天 ----------
 let tlN=7;
+const TL_BOT='<svg width="20" height="26" viewBox="0 0 20 26" aria-hidden="true"><path fill="currentColor" d="M10 1c1.5 0 2.3 1 2.3 2.2 0 1 .5 1.5 1.3 2.1.5.4.8.8.8 1.4H5.600c0-.6.3-1 .8-1.4.8-.6 1.300-1.100 1.300-2.100C7.700 2 8.500 1 10 1Z"/><rect fill="currentColor" x="4" y="7.400" width="12" height="3" rx="1.200"/><path fill="var(--bg)" stroke="currentColor" stroke-width="1.800" d="M5.400 11.300h9.200c1 .9 1.500 1.900 1.500 3.200v7.300a2.700 2.700 0 0 1-2.700 2.700H6.600a2.700 2.700 0 0 1-2.700-2.700v-7.300c0-1.300.5-2.300 1.500-3.200Z"/><path fill="currentColor" d="M5.500 16.500h9v5.300a1.200 1.200 0 0 1-1.200 1.200H6.700a1.200 1.200 0 0 1-1.200-1.200Z"/></svg>';
 const tlGap=m=>m<1?'':`<li class="gap" style="height:${Math.round(Math.min(56,m<60?m/4:22+(m-60)/10))}px">${m>=60?`<span>隔 ${longDur(m)}</span>`:''}</li>`;
 const tlNow=()=>{const n=new Date();return `<span class="tt">${t12(n.getHours(),n.getMinutes())}</span><i class="dot now"></i><span class="tx">現在</span>`};
 function tlText(l){
@@ -720,7 +721,7 @@ function renderTl(){
     h+=`<li class="tday"><h2>${esc(dayLabel(d))}</h2><small>${[f.length?`喝奶 ${f.length} 次 ${f.reduce((s,l)=>s+(l.ml||0),0)} ml`:'',p?`便便 ${p} 次`:''].filter(Boolean).join(' · ')||(r.length?`${r.length} 筆`:'沒有紀錄')}</small></li>`;
     if(d===t&&!(r.length&&stamp(r[0])>n)){h+=`<li id="tlNow">${tlNow()}</li>`;prev=+n;if(r.length)h+=tlGap((prev-stamp(r[0]))/60000)}
     r.forEach((l,i)=>{if(i)h+=tlGap((prev-stamp(l))/60000);prev=stamp(l);
-      h+=`<li><span class="tt">${t12(...l.time.split(':').map(Number))}</span><i class="dot ${l.kind==='act'?(isPoo(l)?'poo':''):l.kind}"></i><span class="tx">${tlText(l)}</span></li>`});
+      h+=`<li><span class="tt">${t12(...l.time.split(':').map(Number))}</span><i class="dot ${l.kind==='act'?(isPoo(l)?'poo':''):l.kind}">${l.kind==='feed'?TL_BOT:''}</i><span class="tx">${tlText(l)}</span></li>`});
   }
   $('tlList').innerHTML=h;
   $('tlTip').textContent=$('tlMore').hidden?'已經到最早的紀錄。':`目前看到 ${md(from)}，更早的先收起來。`;
