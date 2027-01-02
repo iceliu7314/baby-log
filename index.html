@@ -90,6 +90,14 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid 
 .ent .acts{display:flex;gap:2px}
 .ent .acts button{min-width:44px;min-height:44px;background:none;border:0;color:var(--mute);font:inherit;font-size:14px;cursor:pointer}
 .empty{color:var(--mute);text-align:center;padding:36px 0}
+.tl{list-style:none;margin:14px 0 0;padding:0;position:relative}.tl::before{content:"";position:absolute;left:87px;top:12px;bottom:12px;width:2px;background:var(--line)}
+.tl li{display:grid;grid-template-columns:76px 24px minmax(0,1fr);align-items:start;position:relative}
+.tl .tt{text-align:right;font-weight:700;font-size:16px;line-height:30px;white-space:nowrap;font-variant-numeric:tabular-nums}.tl .tt small{font-size:12px;font-weight:400;color:var(--mute);margin-right:3px}
+.tl .dot{width:14px;height:14px;border-radius:50%;margin:8px auto 0;border:3px solid var(--mute);background:var(--bg);box-shadow:0 0 0 3px var(--bg)}.tl .dot.feed{background:var(--acc);border-color:var(--acc)}.tl .dot.pump{border-color:var(--acc)}.tl .dot.poo{background:var(--ink);border-color:var(--ink)}.tl .dot.now{width:8px;height:8px;margin-top:11px;border:0;background:var(--mute)}
+.tl .tx{padding:3px 0 3px 8px;line-height:24px;overflow-wrap:anywhere}.tl .tx b{font-weight:700}.tl .tx small{display:block;color:var(--mute);font-size:14px;line-height:20px}.tl .tx small small{display:inline;margin-right:2px}
+.tl .gap{align-items:center}.tl .gap span{grid-column:3;padding-left:8px;font-size:13px;color:var(--mute)}
+.tl .tday{display:block;background:var(--soft);border-radius:14px;padding:8px 14px;margin:12px 0 8px;z-index:1}.tl .tday h2{font-size:16px;margin:0}.tl .tday small{color:var(--mute);font-size:14px}
+.tl .none span{grid-column:3;padding:3px 0 3px 8px;color:var(--mute);font-size:15px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--bg);border:1.5px solid var(--line);border-radius:16px;padding:4px}
 .seg button{min-height:44px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
@@ -298,8 +306,9 @@ textarea{display:block;width:100%;font:inherit;font-size:16px;line-height:1.5;co
 <div class="top"><h1>紀錄</h1><button type="button" class="toimp" id="toImp">掃描／匯入</button><button type="button" class="link" id="backFromLog">← 回填寫</button></div>
 <p class="sub"><button type="button" class="link" id="copy" style="padding:0">複製成表格</button></p>
 <div class="bbar" role="group" aria-label="選擇寶寶" hidden></div>
-<div class="seg" role="group" aria-label="紀錄檢視"><button type="button" data-ltab="stats" aria-pressed="true">分析</button><button type="button" data-ltab="list" aria-pressed="false">列表</button></div>
+<div class="seg" role="group" aria-label="紀錄檢視"><button type="button" data-ltab="stats" aria-pressed="true">分析</button><button type="button" data-ltab="list" aria-pressed="false">列表</button><button type="button" data-ltab="tl" aria-pressed="false">時間軸</button></div>
 <section class="stat" id="stats" hidden><div id="dayHd"><div class="dayt"><h2 id="dayName">今天</h2><button type="button" class="link" id="dayNow" hidden>回到今天</button></div><div class="dayp"><button type="button" class="btn ghost" id="dayPrev" aria-label="前一天">‹</button><input type="date" id="dayPick" aria-label="選擇要看的日期"><button type="button" class="btn ghost" id="dayNext" aria-label="後一天">›</button></div></div><div id="statsBody"></div></section>
+<section id="tlSec" aria-label="時間軸" hidden><ol class="tl" id="tlList"></ol><p class="hint" id="tlTip" role="status" style="text-align:center;margin:18px 0 8px"></p><button type="button" class="btn ghost" id="tlMore" style="width:100%" hidden>再往前 7 天</button><button type="button" class="link" id="tlLess" style="display:block;margin:6px auto 0" hidden>收合</button></section>
 <section class="log" id="logSec" style="padding-top:8px">
   <div class="tools">
     <select id="fAction" aria-label="篩選類型或動作"><option value="">全部紀錄</option></select>
@@ -488,7 +497,7 @@ function renderFilter(){
 const match=(l,fa)=>!fa||(fa==='__temp'?l.temp>0:fa==='__weight'?l.weight>0:fa.startsWith('__')?l.kind===fa.slice(2):l.kind==='act'&&l.action===fa);
 function renderList(){
   updWt();
-  if(logTab==='stats')renderStats();
+  if(logTab==='stats')renderStats();if(logTab==='tl')renderTl();
   const fa=$('fAction').value,fd=$('fDate').value;
   if(fd&&fd<SINCE&&!allLogs&&mode==='db'&&db&&db.fb)loadAll();
   const rows=logs.filter(l=>match(l,fa)&&(!fd||l.date===fd))
@@ -686,15 +695,48 @@ $('stats').addEventListener('click',e=>{
   const ps=e.target.closest('#pooSvg');if(ps){let b=null,m=1e9;for(const c of ps.querySelectorAll('[data-poo]')){const k=c.getBoundingClientRect(),v=Math.hypot(k.x+k.width/2-e.clientX,k.y+k.height/2-e.clientY);if(v<m){m=v;b=c}}if(b){pooSel=b.dataset.poo;renderStats()}return}
   const b=e.target.closest('[data-sn]');if(b){statN=+b.dataset.sn;curveAt=null;renderStats();return}
   const c=e.target.closest('[data-day]');if(c){statSel=c.dataset.day;renderStats()}});
+// ---------- 時間軸：今天加前 7 天，從新到舊連成一條；每按一次再往前 7 天 ----------
+let tlN=7;
+const tlGap=m=>m<1?'':`<li class="gap" style="height:${Math.round(Math.min(56,m<60?m/4:22+(m-60)/10))}px">${m>=60?`<span>隔 ${longDur(m)}</span>`:''}</li>`;
+const tlNow=()=>{const n=new Date();return `<span class="tt">${t12(n.getHours(),n.getMinutes())}</span><i class="dot now"></i><span class="tx">現在</span>`};
+function tlText(l){
+  const nt=l.note?`<small>${esc(l.note)}</small>`:'';
+  if(l.kind==='feed')return `<b>喝奶</b> ${esc(l.milk)} ${esc(l.ml||0)} ml${l.mins!=null?`<small>${esc(l.mins)} 分鐘${l.burps!=null?` · 拍嗝 ${esc(l.burps)} 次`:''}</small>`:l.burps!=null?`<small>拍嗝 ${esc(l.burps)} 次</small>`:''}${nt}`;
+  if(l.kind==='pump')return `<b>擠母奶</b> 共 ${(l.left||0)+(l.right||0)} ml<small>左 ${esc(l.left||0)}、右 ${esc(l.right||0)} ml${l.end?` · 到 ${t12(...l.end.split(':').map(Number))}`:''}</small>${nt}`;
+  const x=[(l.reactions||[]).map(esc).join('、'),l.temp>0?`體溫 ${fmtT(l.temp)} °C`:'',l.weight>0?`體重 ${fmtW(l.weight)} kg`:''].filter(Boolean).join(' · ');
+  return (l.action?`<b>${esc(l.action)}</b> ${x}`:x?`<b>${x}</b>`:'<b>註記</b>')+nt;
+}
+function renderTl(){
+  const n=new Date(),t=today(),a=logs.filter(l=>l.date&&toMin(l.time)!=null).sort((x,y)=>(y.date+y.time).localeCompare(x.date+x.time)||(y.at||0)-(x.at||0));
+  const from=dayStr(new Date(n.getFullYear(),n.getMonth(),n.getDate()-tlN)),first=a.length?a[a.length-1].date:'',part=!!(db&&db.fb&&!allLogs);
+  $('tlMore').hidden=!(first&&first<from||part);$('tlLess').hidden=tlN<=7;
+  if(!a.length){$('tlList').innerHTML='<li class="none"><span>還沒有紀錄。</span></li>';$('tlTip').textContent='';return}
+  const days=[...new Set(a.filter(l=>l.date>t).map(l=>l.date))];   // 日期填到未來的也看得到
+  for(let i=0;i<=tlN;i++){const d=dayStr(new Date(n.getFullYear(),n.getMonth(),n.getDate()-i));if(d>=first||!i)days.push(d)}
+  let h='',prev=null;
+  for(const d of days){
+    const r=a.filter(l=>l.date===d),f=r.filter(l=>l.kind==='feed'),p=r.filter(isPoo).length;
+    if(prev!=null&&r.length)h+=tlGap((prev-stamp(r[0]))/60000);
+    h+=`<li class="tday"><h2>${esc(dayLabel(d))}</h2><small>${[f.length?`喝奶 ${f.length} 次 ${f.reduce((s,l)=>s+(l.ml||0),0)} ml`:'',p?`便便 ${p} 次`:''].filter(Boolean).join(' · ')||(r.length?`${r.length} 筆`:'沒有紀錄')}</small></li>`;
+    if(d===t&&!(r.length&&stamp(r[0])>n)){h+=`<li id="tlNow">${tlNow()}</li>`;prev=+n;if(r.length)h+=tlGap((prev-stamp(r[0]))/60000)}
+    r.forEach((l,i)=>{if(i)h+=tlGap((prev-stamp(l))/60000);prev=stamp(l);
+      h+=`<li><span class="tt">${t12(...l.time.split(':').map(Number))}</span><i class="dot ${l.kind==='act'?(isPoo(l)?'poo':''):l.kind}"></i><span class="tx">${tlText(l)}</span></li>`});
+  }
+  $('tlList').innerHTML=h;
+  $('tlTip').textContent=$('tlMore').hidden?'已經到最早的紀錄。':`目前看到 ${md(from)}，更早的先收起來。`;
+}
+$('tlMore').onclick=()=>{const n=new Date();tlN+=7;const from=dayStr(new Date(n.getFullYear(),n.getMonth(),n.getDate()-tlN));renderTl();
+  if(db&&db.fb&&!allLogs&&(from<SINCE||!logs.some(l=>l.date&&l.date<from))){$('tlTip').textContent='讀取更早的紀錄…';loadAll()}};
+$('tlLess').onclick=()=>{tlN=7;renderTl();scrollTo(0,0)};
 let rsW=innerWidth;addEventListener('resize',()=>{if(innerWidth!==rsW){rsW=innerWidth;if(!$('viewLog').hidden&&logTab==='stats'){curveAt=null;renderStats()}}});
 function setLogTab(k){logTab=k;for(const x of document.querySelectorAll('[data-ltab]'))x.setAttribute('aria-pressed',x.dataset.ltab===k);
-  $('stats').hidden=k!=='stats';$('logSec').hidden=k!=='list'}
+  $('stats').hidden=k!=='stats';$('logSec').hidden=k!=='list';$('tlSec').hidden=k!=='tl'}
 for(const b of document.querySelectorAll('[data-ltab]'))b.onclick=()=>{setLogTab(b.dataset.ltab);renderList()};
 setLogTab('stats');
 const moveDay=n=>{const [y,m,d]=(statDay||today()).split('-').map(Number);statDay=dayStr(new Date(y,m-1,d+n));renderStats()};
 $('dayPrev').onclick=()=>moveDay(-1);$('dayNext').onclick=()=>moveDay(1);$('dayNow').onclick=()=>{statDay='';renderStats()};
 $('dayPick').onchange=()=>{statDay=$('dayPick').value;renderStats()};
-setInterval(()=>{if(!$('viewLog').hidden)renderCmp();const e=$('sinceFeed');if(e&&logTab==='stats'){e.textContent=sinceTxt();$('lastFeedAt').innerHTML=lastTxt()}const p=$('sincePoo');if(p&&logTab==='stats')p.innerHTML=lastPoo()},30000);
+setInterval(()=>{if(!$('viewLog').hidden)renderCmp();if(logTab==='tl'&&$('tlNow'))$('tlNow').innerHTML=tlNow();const e=$('sinceFeed');if(e&&logTab==='stats'){e.textContent=sinceTxt();$('lastFeedAt').innerHTML=lastTxt()}const p=$('sincePoo');if(p&&logTab==='stats')p.innerHTML=lastPoo()},30000);
 
 // ---------- storage ops ----------
 async function saveOpts(){
